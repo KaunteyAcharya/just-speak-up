@@ -9,3 +9,4 @@ build/
 eval/data/
 *.onnx
 *.bin
+test.wav

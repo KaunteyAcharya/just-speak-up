@@ -1,0 +1,122 @@
+[
+  {
+    "engine": "parakeet-v2",
+    "variant": "default",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.0215,
+    "audio_sec": 785.1,
+    "proc_sec": 321.7,
+    "rtfx": 2.44
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "default",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.0225,
+    "audio_sec": 845.1,
+    "proc_sec": 288.8,
+    "rtfx": 2.93
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "with loudness norm",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.0215,
+    "audio_sec": 785.1,
+    "proc_sec": 280.0,
+    "rtfx": 2.8
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "with loudness norm",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.022,
+    "audio_sec": 845.1,
+    "proc_sec": 287.6,
+    "rtfx": 2.94
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "no VAD",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.0225,
+    "audio_sec": 785.1,
+    "proc_sec": 258.0,
+    "rtfx": 3.04
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "no VAD",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.025,
+    "audio_sec": 845.1,
+    "proc_sec": 258.5,
+    "rtfx": 3.27
+  },
+  {
+    "engine": "parakeet-v3",
+    "variant": "default",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.0264,
+    "audio_sec": 785.1,
+    "proc_sec": 283.6,
+    "rtfx": 2.77
+  },
+  {
+    "engine": "parakeet-v3",
+    "variant": "default",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.0289,
+    "audio_sec": 845.1,
+    "proc_sec": 285.1,
+    "rtfx": 2.96
+  },
+  {
+    "engine": "qwen3-asr-0.6b",
+    "variant": "default",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.0289,
+    "audio_sec": 785.1,
+    "proc_sec": 411.9,
+    "rtfx": 1.91
+  },
+  {
+    "engine": "qwen3-asr-0.6b",
+    "variant": "default",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.0289,
+    "audio_sec": 845.1,
+    "proc_sec": 321.5,
+    "rtfx": 2.63
+  },
+  {
+    "engine": "whisper-turbo",
+    "variant": "default",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.0279,
+    "audio_sec": 785.1,
+    "proc_sec": 113.5,
+    "rtfx": 6.92
+  },
+  {
+    "engine": "whisper-turbo",
+    "variant": "default",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.0269,
+    "audio_sec": 845.1,
+    "proc_sec": 68.9,
+    "rtfx": 12.27
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "engine": "parakeet-v2",
+    "variant": "default",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.0269,
+    "audio_sec": 785.1,
+    "proc_sec": 73.1,
+    "rtfx": 10.74
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "default",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.0666,
+    "audio_sec": 845.1,
+    "proc_sec": 80.7,
+    "rtfx": 10.47
+  }
+]

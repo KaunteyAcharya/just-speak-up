@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
-from voicevault.audio.chunk import merge_overlap, plan_chunks
+from voicevault.audio.chunk import Chunk, merge_overlap, plan, plan_cuts
 from voicevault.audio.io import SAMPLE_RATE, normalize_loudness
 
 
@@ -108,23 +108,33 @@ def run_pipeline(
     normalize: bool = False,
     progress=None,
 ) -> Transcript:
-    """(Normalize) -> VAD -> chunk -> engine -> merge overlaps -> sentence segments.
+    """(Normalize) -> cut planning -> engine -> merge overlaps -> sentence segments.
 
-    Defaults follow `voicevault eval`: loudness normalization raised WER on
-    LibriSpeech (2.69% -> 3.52%), so it is off. VAD raised WER on short clips
-    (it trims word edges) but halved it on long recordings, so it only runs
-    when the audio is longer than one chunk.
+    Recordings up to one chunk long go to the engine whole (VAD cost accuracy
+    there). Longer ones keep everything that VAD calls speech OR that is
+    louder than -50 dBFS: VAD alone missed quiet laptop-mic speech, and true
+    silence makes models skip or repeat words. Long stretches are cut at their
+    quietest moments.
+    Loudness normalization is off by default: it made no measurable difference
+    in `voicevault eval`.
     """
     duration = audio.size / SAMPLE_RATE
     if normalize:
         audio = normalize_loudness(audio)
+    # Inaudible -80 dBFS noise floor: stretches of exact digital zeros (trimmed
+    # files, joined clips) make Parakeet return nothing for a whole chunk.
+    audio = audio + np.random.default_rng(0).normal(0, 1e-4, audio.size).astype(np.float32)
+    regions: list[tuple[int, int]] = []
     if use_vad and duration > engine.max_chunk:
         from voicevault.audio.vad import speech_regions
 
-        regions = speech_regions(audio)
+        regions = speech_regions(normalize_loudness(audio))
+    if duration <= engine.max_chunk:
+        chunks = [Chunk(0, audio.size)] if audio.size else []
+    elif use_vad:
+        chunks = plan(audio, regions, max_len=engine.max_chunk)
     else:
-        regions = [(0, audio.size)] if audio.size else []
-    chunks = plan_chunks(regions, max_len=engine.max_chunk)
+        chunks = plan_cuts(audio, [], max_len=engine.max_chunk)
 
     all_words: list[Word] = []
     langs: list[str] = []

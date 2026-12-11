@@ -59,7 +59,9 @@ def tokens_to_words(
 class ParakeetEngine(Engine):
     """NVIDIA Parakeet TDT 0.6B through sherpa-onnx (int8, CPU)."""
 
-    max_chunk = 25.0
+    # Measured with `voicevault eval`: the int8 model drops words in chunks of
+    # 20 s or more (long-form WER 5.6% at 25 s vs 2.2% at 12 s).
+    max_chunk = 12.0
 
     def __init__(self, version: str = "v2", hotwords: list[str] | None = None) -> None:
         super().__init__(hotwords)

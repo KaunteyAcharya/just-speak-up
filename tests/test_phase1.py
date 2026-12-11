@@ -103,11 +103,13 @@ def test_pipeline_long_audio_dedupes_overlap():
         max_chunk = 10.0
 
         def transcribe_chunk(self, samples):
-            # identify each second of audio by its constant value
-            secs = samples[:: SR][: samples.size // SR]
-            return ChunkResult(words=[Word(f"s{int(round(v * 1000))}") for v in secs])
+            # each second of audio has its own constant value: one word per value heard
+            vals = np.round((samples - 0.5) * 1000).astype(int)
+            order = vals[np.sort(np.unique(vals, return_index=True)[1])]
+            return ChunkResult(words=[Word(f"s{v}") for v in order])
 
-    audio = np.repeat(np.arange(25, dtype=np.float32) / 1000, SR)
+    # equal loudness everywhere (no pauses), so every cut must overlap and dedupe
+    audio = np.repeat(0.5 + np.arange(25, dtype=np.float32) / 1000, SR)
     tr = run_pipeline(Counting(), audio, use_vad=False, normalize=False)
     assert tr.text.split() == [f"s{i}" for i in range(25)]
 
@@ -170,3 +172,28 @@ def test_cli_doctor(tmp_path, monkeypatch):
     res = CliRunner().invoke(cli.app, ["doctor"])
     assert res.exit_code == 0, res.output
     assert "parakeet-v2" in res.output
+
+
+def test_plan_cuts_keeps_all_audio_and_prefers_pauses():
+    from voicevault.audio.chunk import plan_cuts
+
+    rng = np.random.default_rng(3)
+    audio = rng.normal(0, 0.1, 60 * SR).astype(np.float32)
+    audio[22 * SR : int(22.5 * SR)] = 0.0  # a pause near the first 25 s limit
+    chunks = plan_cuts(audio, regions=[], max_len=25)
+    assert chunks[0].start == 0 and chunks[-1].end == audio.size
+    assert 22 * SR <= chunks[0].end <= int(22.5 * SR)
+    assert chunks[1].overlap_before == 0  # cut in a real pause needs no overlap
+    for a, b in zip(chunks, chunks[1:], strict=False):
+        assert b.start <= a.end  # no gaps: nothing is discarded
+
+
+def test_quiet_speech_is_not_dropped_by_vad(monkeypatch):
+    """Regression: VAD missed quiet laptop-mic speech and the words were lost."""
+    import voicevault.audio.vad as vad
+
+    monkeypatch.setattr(vad, "speech_regions", lambda a: [])  # VAD hears nothing
+    audio = np.random.default_rng(4).normal(0, 0.02, 40 * SR).astype(np.float32)  # ~-34 dBFS
+    tr = run_pipeline(FakeEngine(), audio, use_vad=True)
+    assert tr.extra["chunks"] >= 2
+    assert tr.segments[-1].end > 38  # the end of the recording was transcribed

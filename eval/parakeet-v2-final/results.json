@@ -1,0 +1,62 @@
+[
+  {
+    "engine": "parakeet-v2",
+    "variant": "default",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.0215,
+    "audio_sec": 785.1,
+    "proc_sec": 61.4,
+    "rtfx": 12.79
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "default",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.0245,
+    "audio_sec": 845.1,
+    "proc_sec": 63.2,
+    "rtfx": 13.37
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "with loudness norm",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.021,
+    "audio_sec": 785.1,
+    "proc_sec": 59.6,
+    "rtfx": 13.17
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "with loudness norm",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.024,
+    "audio_sec": 845.1,
+    "proc_sec": 63.7,
+    "rtfx": 13.27
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "no VAD",
+    "dataset": "librispeech-clean",
+    "n": 100,
+    "wer": 0.0225,
+    "audio_sec": 785.1,
+    "proc_sec": 62.9,
+    "rtfx": 12.48
+  },
+  {
+    "engine": "parakeet-v2",
+    "variant": "no VAD",
+    "dataset": "long-form (~3 min)",
+    "n": 5,
+    "wer": 0.0494,
+    "audio_sec": 845.1,
+    "proc_sec": 76.0,
+    "rtfx": 11.12
+  }
+]

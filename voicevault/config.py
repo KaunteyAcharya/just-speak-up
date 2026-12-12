@@ -11,6 +11,18 @@ Example ``config.toml``::
     denoise = false
     device = "auto"          # auto | cuda | cpu (Whisper only)
 
+    # Dictation (voicevault dictate, and the phone bubble at /dictate)
+    dictate_hotkey = "ctrl+alt"   # hold to talk; e.g. "ctrl_r", "ctrl+shift", "f9"
+    dictate_cleanup = "basic"     # off | basic (drop um/uh) | llm (local AI rewrite)
+    dictate_save = true           # also keep dictations in the vault (tag "dictation")
+    dictate_method = "paste"      # paste (fast, any language) | type
+
+    # Local AI for summaries, cleanup and "ask" (any Ollama or OpenAI-compatible server)
+    llm_provider = "ollama"       # ollama | openai (llama.cpp server, LM Studio, ...)
+    llm_url = "http://127.0.0.1:11434"
+    llm_model = "qwen3:4b-instruct"   # Qwen3-4B-Instruct-2507, Apache-2.0
+    embed_model = "nomic-embed-text"
+
 Custom vocabulary lives in ``hotwords.txt`` next to it, one term per line.
 """
 
@@ -35,6 +47,14 @@ class Config:
     vad: bool = True
     denoise: bool = False
     device: str = "auto"
+    dictate_hotkey: str = "ctrl+alt"
+    dictate_cleanup: str = "basic"
+    dictate_save: bool = True
+    dictate_method: str = "paste"
+    llm_provider: str = "ollama"
+    llm_url: str = "http://127.0.0.1:11434"
+    llm_model: str = "qwen3:4b-instruct"
+    embed_model: str = "nomic-embed-text"
 
     @property
     def vault_path(self) -> Path:

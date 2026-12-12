@@ -13,7 +13,7 @@ for pkg in ("sherpa_onnx", "imageio_ffmpeg", "_sounddevice_data", "uvicorn", "fa
     binaries += b
     hiddenimports += h
 datas += collect_data_files("voicevault", includes=["web/static/*"])
-hiddenimports += ["av", "voicevault.engines.sherpa", "voicevault.engines.whisper", "voicevault.web.app", "sounddevice"]
+hiddenimports += ["av", "pynput.keyboard._win32", "pynput.mouse._win32", "pynput.keyboard._darwin", "pynput.mouse._darwin", "pynput.keyboard._xorg", "pynput.mouse._xorg", "voicevault.dictate.bubble", "voicevault.engines.sherpa", "voicevault.engines.whisper", "voicevault.web.app", "sounddevice"]
 
 a = Analysis(
     ["entry.py"],
@@ -22,7 +22,7 @@ a = Analysis(
     binaries=binaries,
     hiddenimports=hiddenimports,
     # av: faster-whisper's decoder (VoiceVault decodes with ffmpeg); pyarrow: eval only
-    excludes=["nvidia", "torch", "tkinter", "matplotlib", "IPython", "pytest", "pyarrow", "pandas"],
+    excludes=["nvidia", "torch", "matplotlib", "IPython", "pytest", "pyarrow", "pandas"],
 )
 # Drop the real PyAV (the stub in packaging/stubs is used instead) and the
 # duplicate top-level copy of ctranslate2.dll (the package loads its own copy).

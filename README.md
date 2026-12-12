@@ -4,6 +4,8 @@ Free, fully local speech-to-text with a searchable history of everything you say
 
 * **Runs on your device.** No cloud, no API keys, no accounts, no telemetry. Audio never leaves your machine.
 * **More accurate than plain Whisper on English.** The default engine is NVIDIA Parakeet TDT 0.6B, which runs on a plain CPU. Whisper large-v3-turbo is included for 99 languages.
+* **Type with your voice anywhere.** Hold Ctrl+Alt (or click the floating bubble), speak, release: the text appears in whatever app you're using.
+* **Local AI on top.** Meeting summaries with decisions and action items, and "what did I say about…?" answers that cite the exact recording, all on your own computer.
 * **Measured, not assumed.** `voicevault eval` scores every engine and every pipeline step on a public test set and on your own clips.
 
 ![VoiceVault web UI](docs/screenshot.png)
@@ -49,6 +51,48 @@ voicevault transcribe ./recordings/ -f md        # a whole folder
 | Apple Silicon | `parakeet-v2`, or `qwen3-asr-0.6b` for other languages | CPU via ONNX |
 
 8 GB of RAM is enough for every engine. Set your choice with `engine = "..."` in `config.toml`.
+
+### Dictation: type with your voice in any app
+
+```bash
+voicevault dictate                    # floating mic bubble + hold Ctrl+Alt to talk
+voicevault dictate -k ctrl_r          # hold Right Ctrl instead (or f9, ctrl+shift, ...)
+voicevault dictate --cleanup llm      # let the local AI tidy up what you said
+```
+
+* **Hold the hotkey**, speak, and let go. About a second later the text is typed where your cursor is, in Word, Gmail, Slack, VS Code or anything else.
+* **Or click the bubble** to start and click again to stop. Drag it anywhere; right-click it to quit. On Windows, clicking it doesn't take focus away from the app you're typing in.
+* Pressing another key while holding the hotkey (Ctrl+Alt+T, say) cancels, so your normal shortcuts keep working.
+* Cleanup: `basic` (default) drops "um" and "uh" instantly. `llm` also applies your corrections ("Friday, no, Thursday" becomes "Thursday") and fixes punctuation, adding about 1 second. It never answers or acts on what you dictate; if its rewrite looks wrong, the basic version is used.
+* Dictations are saved to the vault with the tag `dictation` (turn off with `--no-save` or `dictate_save = false`).
+* The text is pasted through the clipboard (instant, any language), and your previous clipboard is restored. Set `dictate_method = "type"` for apps that block paste.
+
+**On your phone:** open `/dictate` (the 🎙️ link in the web UI), then *Add to Home Screen*. Tap the red bubble, speak, tap again: the text is copied, ready to paste into WhatsApp, email or anything else. Phones don't let a web page type into other apps, so a system-wide bubble or keyboard would need a native app; it's on the roadmap.
+
+### Local AI: summaries and "ask your recordings"
+
+These use a language model running on your own computer through [Ollama](https://ollama.com) (free, MIT). One-time setup:
+
+```bash
+# install Ollama from https://ollama.com (Windows: winget install Ollama.Ollama), then:
+ollama pull qwen3:4b-instruct      # Qwen3-4B-Instruct-2507, Apache-2.0, 2.5 GB
+ollama pull nomic-embed-text       # search by meaning, Apache-2.0, 270 MB
+voicevault doctor                  # "Local AI: ready"
+```
+
+```bash
+voicevault summarize last                          # summary, key points, decisions, action items
+voicevault ask what did I decide about the launch date
+voicevault ask what did I say yesterday about the budget -t work
+```
+
+In the web UI, every recording has a **✨ Summarize** button, and the **✨ Ask** box answers questions with numbered citations. Click one to play that moment.
+
+* **Summaries** are saved into the entry's `.json` and `.md` files. Long recordings are summarized in parts and then combined.
+* **Ask** combines search by meaning ("money" finds "budget") with keyword search, then answers only from the passages it found. If the answer isn't in your recordings, it says so. Words like "yesterday", "last week" or "past 3 days" narrow the dates.
+* On this laptop (RTX 2050, 4 GB) a meeting summary takes about 10–20 s and an answer about 5–10 s. The first request after a while takes longer while the model loads.
+* Any OpenAI-compatible local server works too (llama.cpp `llama-server`, LM Studio): set `llm_provider = "openai"`, `llm_url` and `llm_model` in `config.toml`.
+* Small local models are good but not perfect. That's why answers always link to the source.
 
 ### Your voice vault
 
@@ -185,7 +229,7 @@ Opus audio takes about 10 MB per hour of speech. Set `keep_audio = false` to kee
 
 ## Privacy
 
-Everything runs locally. The only network traffic is the one-time model download from Hugging Face (and, if you run `eval`, the LibriSpeech test file). No telemetry, no analytics.
+Everything runs locally, including the AI features: the speech models run inside VoiceVault, and the language model runs in Ollama on your own computer (VoiceVault talks to it at 127.0.0.1). The companies that made the models never receive anything. The only network traffic is the one-time model download from Hugging Face (and, if you run `eval`, the LibriSpeech test file). No telemetry, no analytics.
 
 ## Models, licenses and attributions
 
@@ -195,6 +239,8 @@ Everything runs locally. The only network traffic is the one-time model download
 | Alibaba Qwen3-ASR 0.6B | Apache-2.0 | [Qwen/Qwen3-ASR-0.6B](https://huggingface.co/Qwen/Qwen3-ASR-0.6B); ONNX export by k2-fsa/sherpa-onnx |
 | OpenAI Whisper large-v3-turbo | MIT | [openai/whisper-large-v3-turbo](https://huggingface.co/openai/whisper-large-v3-turbo); CTranslate2 conversion [dropbox-dash/faster-whisper-large-v3-turbo](https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo) |
 | Silero VAD | MIT | [snakers4/silero-vad](https://github.com/snakers4/silero-vad) |
+| Qwen3-4B-Instruct-2507 (summaries, ask, cleanup; via Ollama) | Apache-2.0 | [Qwen/Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) |
+| nomic-embed-text v1.5 (search by meaning; via Ollama) | Apache-2.0 | [nomic-ai/nomic-embed-text-v1.5](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5) |
 | LibriSpeech (eval only) | CC-BY-4.0 | [openslr.org/12](https://www.openslr.org/12) |
 
 Models considered and left out:
@@ -209,8 +255,13 @@ Models considered and left out:
 3. ✅ Local web UI
 4. ✅ Phone access (local HTTPS, Tailscale, upload fallback)
 5. ✅ Installers, standalone binaries, CI
-6. Next: automatic language detection (switch to Whisper for Hindi and other languages)
-7. Later: push-to-talk dictation hotkey, optional denoising (kept only if it lowers WER)
+6. ✅ Push-to-talk dictation (hotkey + bubble, phone bubble), local AI summaries, ask-your-recordings with citations
+7. Next: automatic language detection (switch to Whisper for Hindi and other languages)
+8. Later: native Android keyboard/bubble for system-wide phone dictation, optional denoising (kept only if it lowers WER)
+
+## Third-party notices
+
+The standalone binaries bundle ffmpeg (from [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg)), which is licensed under the GPL; its source is available at [ffmpeg.org](https://ffmpeg.org/download.html). Global hotkeys use [pynput](https://github.com/moses-palmer/pynput) (LGPL-3.0, used unmodified as a library). All other dependencies are MIT, BSD or Apache-2.0.
 
 ## Development
 

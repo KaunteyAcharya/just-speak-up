@@ -60,6 +60,7 @@ class Entry:
     title: str = ""
     source: str | None = None
     has_audio: bool = False
+    summary: str = ""
 
     @property
     def text(self) -> str:
@@ -77,6 +78,7 @@ class Entry:
             "title": self.title,
             "tags": self.tags,
             "source": self.source,
+            "summary": self.summary,
             "text": self.text,
             "segments": [s.__dict__ for s in self.segments],
         }
@@ -95,6 +97,7 @@ class Entry:
             title=d.get("title", ""),
             source=d.get("source"),
             has_audio=has_audio,
+            summary=d.get("summary", ""),
         )
 
     def as_transcript(self) -> Transcript:
@@ -127,6 +130,8 @@ def render_markdown(e: Entry) -> str:
     lines = ["---"] + [f"{k}: {json.dumps(v, ensure_ascii=False)}" for k, v in head.items()] + ["---", ""]
     lines.append(f"# {e.title or e.created.strftime('%A %d %B %Y, %H:%M')}")
     lines.append("")
+    if e.summary:
+        lines += ["## Summary", "", e.summary.strip(), "", "## Transcript", ""]
     for s in e.segments:
         lines.append(f"**[{_clock(s.start)}]** {s.text}  ")
     return "\n".join(lines) + "\n"
@@ -206,6 +211,7 @@ class Vault:
         segment_texts: list[str] | None = None,
         tags: list[str] | None = None,
         title: str | None = None,
+        summary: str | None = None,
     ) -> Entry:
         """Edit an entry.
 
@@ -228,6 +234,8 @@ class Vault:
             e.tags = sorted({t.strip() for t in tags if t.strip()})
         if title is not None:
             e.title = title
+        if summary is not None:
+            e.summary = summary.strip()
         self.write(e)
         return e
 

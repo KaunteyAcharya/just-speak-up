@@ -117,3 +117,20 @@ button, input { font: inherit; color: inherit; }
   body.show-detail .sidebar { display: none; }
   .back { display: inline-block; }
 }
+
+/* ---------- AI: ask + summary ---------- */
+.ask input { width: 100%; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card)); color: var(--text); font: inherit; }
+.summary { margin: 4px 0 14px; padding: 12px 16px; border-radius: var(--radius); color: var(--text);
+  background: color-mix(in srgb, var(--accent) 7%, var(--card)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.summary p, .answer-text p { margin: 6px 0; }
+.summary ul, .answer-text ul { margin: 4px 0 10px; padding-left: 20px; }
+.summary li.task { list-style: none; margin-left: -18px; }
+.summary h4, .answer h4 { margin: 10px 0 4px; }
+.answer { padding: 4px 2px; color: var(--text); }
+.answer h3 { margin: 6px 0 12px; }
+.answer-text { line-height: 1.6; }
+.answer a.cite { color: var(--accent); text-decoration: none; font-size: .8em; vertical-align: super; }
+.sources { padding-left: 0; list-style: none; }
+.sources li { margin: 8px 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+.sources a { color: var(--accent); }

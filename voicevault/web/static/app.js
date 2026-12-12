@@ -160,6 +160,17 @@ async function openEntry(id, seekTo = null) {
       openEntry(e.id);
     } catch (err) { toast(err.message); }
   };
+  const sumBox = $(".summary", view), sumBtn = $(".summarize", view);
+  if (e.summary) { sumBox.innerHTML = md(e.summary); sumBox.hidden = false; sumBtn.textContent = "✨ Re-summarize"; }
+  sumBtn.onclick = async () => {
+    sumBtn.disabled = true; sumBtn.textContent = "Summarizing…";
+    try {
+      const u = await api(`/api/entries/${encodeURIComponent(e.id)}/summarize`, { method: "POST" });
+      sumBox.innerHTML = md(u.summary || "(nothing to summarize)"); sumBox.hidden = false;
+      sumBtn.textContent = "✨ Re-summarize";
+    } catch (err) { toast(err.message, 6000); sumBtn.textContent = "✨ Summarize"; }
+    finally { sumBtn.disabled = false; }
+  };
   $(".copy", view).onclick = async () => {
     const text = [...segList.querySelectorAll(".txt")].map((d) => d.textContent).join(" ");
     try { await navigator.clipboard.writeText(text); toast("Copied"); } catch { toast("Copy needs HTTPS or localhost"); }
@@ -175,8 +186,63 @@ async function openEntry(id, seekTo = null) {
   $(".back", view).onclick = () => document.body.classList.remove("show-detail");
 }
 
+// Tiny, safe Markdown subset for AI output: paragraphs, bullets, [ ] tasks, **bold**, [n] citations.
+function md(text, cite) {
+  const inline = (s) => esc(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[(\d+)\]/g, (m, n) => cite ? `<a href="#" class="cite" data-n="${n}">[${n}]</a>` : m);
+  let html = "", inList = false;
+  for (const raw of String(text).split("\n")) {
+    const line = raw.trim();
+    const li = line.match(/^[-*•]\s+(.*)$/) || line.match(/^\d+[.)]\s+(.*)$/);
+    if (li) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      const task = li[1].match(/^\[( |x)\]\s*(.*)$/i);
+      html += task ? `<li class="task">${task[1].trim() ? "☑" : "☐"} ${inline(task[2])}</li>` : `<li>${inline(li[1])}</li>`;
+      continue;
+    }
+    if (inList) { html += "</ul>"; inList = false; }
+    if (!line) continue;
+    const h = line.match(/^#{1,4}\s+(.*)$/);
+    html += h ? `<h4>${inline(h[1])}</h4>` : `<p>${inline(line)}</p>`;
+  }
+  return html + (inList ? "</ul>" : "");
+}
+
+// ---------------- ask your recordings ----------------
+
+$("#askForm").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const question = $("#askQ").value.trim();
+  if (!question) return;
+  const view = $("#detail");
+  document.body.classList.add("show-detail");
+  view.innerHTML = `<div class="answer"><button class="back icon-btn" aria-label="Back">←</button><h3>${esc(question)}</h3><p class="hint">Searching your recordings and thinking… (the first question can take a minute while the local AI loads)</p></div>`;
+  $(".back", view).onclick = () => document.body.classList.remove("show-detail");
+  try {
+    const a = await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+    const box = $(".answer", view);
+    const shown = a.sources.filter((s) => !a.cited.length || a.cited.includes(s.n));
+    box.innerHTML = `<button class="back icon-btn" aria-label="Back">←</button><h3>${esc(question)}</h3>
+      <div class="answer-text">${md(a.answer, true)}</div>
+      ${shown.length ? "<h4>Sources</h4>" : ""}
+      <ol class="sources">${shown.map((s) => `<li data-n="${s.n}"><a href="#" data-id="${esc(s.id)}" data-start="${s.start}">[${s.n}] ${esc(when(s.created))} · ${clock(s.start)}${s.title ? " · " + esc(s.title) : ""}</a><div class="hint">${esc(s.text)}</div></li>`).join("")}</ol>`;
+    $(".back", box).onclick = () => document.body.classList.remove("show-detail");
+    const open = (s) => openEntry(s.id, s.start);
+    box.querySelectorAll(".sources a").forEach((el) => el.onclick = (e) => { e.preventDefault(); open({ id: el.dataset.id, start: +el.dataset.start }); });
+    box.querySelectorAll("a.cite").forEach((el) => el.onclick = (e) => {
+      e.preventDefault();
+      const s = a.sources.find((x) => x.n === +el.dataset.n);
+      if (s) open(s);
+    });
+  } catch (err) {
+    $(".answer", view).innerHTML = `<h3>${esc(question)}</h3><p>${esc(err.message)}</p>`;
+  }
+};
+
 function toMarkdown(e) {
   return `# ${e.title || new Date(e.created).toLocaleString()}\n\n` +
+    (e.summary ? `## Summary\n\n${e.summary}\n\n## Transcript\n\n` : "") +
     e.segments.map((s) => `**[${clock(s.start)}]** ${s.text}  `).join("\n") + "\n";
 }
 

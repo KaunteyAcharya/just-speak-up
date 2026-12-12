@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>VoiceVault</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='9' y='2' width='6' height='12' rx='3' fill='%23e5484d'/><path d='M5 11a7 7 0 0 0 14 0M12 18v4' stroke='%23e5484d' stroke-width='2' fill='none' stroke-linecap='round'/></svg>">
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=0.2">
 </head>
 <body>
   <header class="topbar">
@@ -15,6 +15,7 @@
       <span>VoiceVault</span>
     </div>
     <div style="display:flex;gap:10px;align-items:center">
+      <a href="/dictate" class="hint" title="Dictation bubble: speak, then paste anywhere">🎙️ dictate</a>
       <a href="/setup" class="hint" title="Use VoiceVault from your phone">📱 phone</a>
       <span id="status" class="pill" title="Speech engine status">loading engine…</span>
     </div>
@@ -41,6 +42,10 @@
       </label>
       <div id="jobs" class="jobs"></div>
 
+      <form id="askForm" class="ask">
+        <input id="askQ" type="search" placeholder="✨ Ask your recordings: what did I say about…" autocomplete="off">
+      </form>
+
       <div class="search">
         <input id="q" type="search" placeholder='Search everything you said ("exact phrase", OR)' autocomplete="off">
         <div id="tagFilter" class="chips"></div>
@@ -63,15 +68,17 @@
       <div class="tag-edit"><input class="tags-input" placeholder="add tags, comma separated" aria-label="Tags"></div>
       <audio class="player" controls preload="metadata"></audio>
     </div>
+    <div class="summary" hidden></div>
     <ol class="segments"></ol>
     <div class="detail-actions">
       <button class="btn primary save" disabled>Save changes</button>
+      <button class="btn summarize">✨ Summarize</button>
       <button class="btn copy">Copy text</button>
       <a class="btn export" download>Download .md</a>
       <button class="btn danger delete">Delete</button>
     </div>
   </template>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=0.2"></script>
 </body>
 </html>

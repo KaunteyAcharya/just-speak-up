@@ -80,11 +80,16 @@ class EntryPatch(BaseModel):
 
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
-OPEN_PATHS = {"/setup", "/ca.crt", "/static/style.css"}
+class AskBody(BaseModel):
+    question: str
+    tags: list[str] | None = None
+
+
+OPEN_PATHS = {"/setup", "/ca.crt", "/static/style.css", "/manifest.webmanifest", "/static/icon.svg"}
 COOKIE = "vv_key"
 
 
-def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = None) -> FastAPI:
+def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = None, llm=None) -> FastAPI:
     """Build the FastAPI app.
 
     `engine_loader` lets tests inject a fake engine. Requests from other
@@ -99,7 +104,12 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
     engine.start()
     app = FastAPI(title="VoiceVault", version=__version__, docs_url="/api/docs", redoc_url=None)
     index_lock = threading.Lock()
+    ai_lock = threading.Lock()  # one local-AI job at a time (the GPU is small)
     secret = key or access_key()
+    if llm is None:
+        from voicevault.ai.llm import LLM
+
+        llm = LLM.from_config(cfg)
 
     @app.middleware("http")
     async def require_key(request: Request, call_next):
@@ -258,6 +268,112 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         finally:
             Path(tmp.name).unlink(missing_ok=True)
         return entry_json(e.id)
+
+    # ---------- dictation (phone bubble) ----------
+
+    @app.get("/dictate", response_class=HTMLResponse)
+    def dictate_page():
+        return (STATIC / "dictate.html").read_text(encoding="utf-8")
+
+    @app.get("/manifest.webmanifest")
+    def manifest():
+        return JSONResponse(
+            {
+                "name": "VoiceVault Dictate",
+                "short_name": "Dictate",
+                "start_url": "/dictate",
+                "scope": "/",
+                "display": "standalone",
+                "background_color": "#0f0f12",
+                "theme_color": "#0f0f12",
+                "icons": [{"src": "/static/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}],
+            },
+            media_type="application/manifest+json",
+        )
+
+    @app.get("/sw.js")
+    def service_worker():
+        # Minimal worker so phones offer "Install app"; it caches nothing (recordings stay on the server).
+        return Response("self.addEventListener('fetch', () => {});", media_type="text/javascript")
+
+    @app.post("/api/dictate")
+    def dictate(file: UploadFile = File(...), save: bool = Form(True), cleanup: str = Form("")):
+        """Short utterance -> cleaned text (for the dictation bubble)."""
+        from voicevault.audio.io import load_audio
+        from voicevault.dictate.cleanup import clean
+
+        suffix = Path(file.filename or "dictation.webm").suffix or ".webm"
+        with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+            data = file.file.read(MAX_UPLOAD + 1)
+            if len(data) > MAX_UPLOAD:
+                raise HTTPException(413, "File too large")
+            tmp.write(data)
+        try:
+            try:
+                audio = load_audio(tmp.name)
+            except RuntimeError as e:
+                raise HTTPException(400, f"Could not read audio: {e}") from e
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+        if audio.size < 16000 * 0.3:
+            return {"text": "", "id": None}
+        tr = engine.transcribe(audio)
+        mode = cleanup or cfg.dictate_cleanup
+        if mode == "llm":
+            with ai_lock:
+                text = clean(tr.text, "llm", llm)
+        else:
+            text = clean(tr.text, mode)
+        eid = None
+        if save and cfg.dictate_save and text:
+            eid = vault.save(tr, audio=audio if cfg.keep_audio else None, tags=["dictation"]).id
+        return {"text": text, "id": eid}
+
+    # ---------- local AI ----------
+
+    @app.get("/api/ai/status")
+    def ai_status():
+        return {"model": llm.model, "embed_model": llm.embed_model, "url": llm.url, **llm.status()}
+
+    def _ai_error(e: Exception) -> HTTPException:
+        return HTTPException(503, str(e))
+
+    @app.post("/api/entries/{entry_id}/summarize")
+    def summarize(entry_id: str):
+        from voicevault.ai.assist import summarize_entry
+        from voicevault.ai.llm import LLMError
+
+        eid = resolve(entry_id)
+        try:
+            with ai_lock:
+                summarize_entry(vault, eid, llm)
+        except LLMError as e:
+            raise _ai_error(e) from e
+        return entry_json(eid)
+
+    @app.post("/api/ask")
+    def ask(body: AskBody):
+        from voicevault.ai.assist import answer
+        from voicevault.ai.llm import LLMError
+        from voicevault.ai.semantic import SemanticIndex
+
+        if not body.question.strip():
+            raise HTTPException(400, "Empty question")
+        try:
+            with ai_lock:
+                sem = SemanticIndex(index(), llm)
+                a = answer(body.question, sem, llm, tags=body.tags)
+        except LLMError as e:
+            raise _ai_error(e) from e
+        return {
+            "answer": a.text,
+            "cited": a.cited,
+            "sources": [
+                {"n": i, "id": p.id, "start": p.start, "end": p.end, "text": p.text, "title": p.title,
+                 "created": p.created.isoformat(timespec="seconds"), "tags": p.tags}
+                for i, p in enumerate(a.sources, 1)
+            ],
+        }
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

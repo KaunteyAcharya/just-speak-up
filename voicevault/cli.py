@@ -456,6 +456,115 @@ def eval_cmd(
 
 
 @app.command()
+def dictate(
+    hotkey: Annotated[str | None, typer.Option("--hotkey", "-k", help="Hold-to-talk keys, e.g. ctrl+alt, ctrl_r, f9.")] = None,
+    bubble: Annotated[bool, typer.Option("--bubble/--no-bubble", help="Show the floating mic bubble.")] = True,
+    cleanup: Annotated[str | None, typer.Option("--cleanup", help="off | basic | llm (local AI rewrite).")] = None,
+    save: Annotated[bool | None, typer.Option("--save/--no-save", help="Keep dictations in the vault.")] = None,
+    engine: Annotated[str | None, typer.Option("--engine", "-e")] = None,
+) -> None:
+    """Type with your voice in any app: hold the hotkey (or click the bubble), speak, release."""
+    from voicevault.dictate.agent import Dictator, listen_hotkey
+    from voicevault.engines import load_engine
+
+    cfg = load_config()
+    hotkey = hotkey or cfg.dictate_hotkey
+    cleanup = cleanup or cfg.dictate_cleanup
+    keep = cfg.dictate_save if save is None else save
+    llm = None
+    if cleanup == "llm":
+        from voicevault.ai.llm import LLM
+
+        llm = LLM.from_config(cfg)
+        if not llm.status()["ok"]:
+            console.print("[yellow]Local AI not available; using basic cleanup.[/yellow]")
+            cleanup, llm = "basic", None
+
+    def saver(tr, audio):
+        _vault(cfg).save(tr, audio=audio if cfg.keep_audio else None, tags=["dictation"])
+
+    d = Dictator(
+        engine_loader=lambda: load_engine(engine or cfg.engine, hotwords=cfg.hotwords(), language=cfg.language or None, device=cfg.device),
+        cleanup=cleanup, method=cfg.dictate_method, save=saver if keep else None, llm=llm,
+    )
+    d.listeners.append(lambda: console.print(f"[dim]{d.state}:[/dim] {d.message}", highlight=False))
+    listen_hotkey(hotkey, d)
+    console.print(
+        f"[bold]VoiceVault dictation[/bold]: hold [cyan]{hotkey}[/cyan] (or click the bubble), speak, release. "
+        "Text is typed where your cursor is. Ctrl+C here to quit."
+    )
+    try:
+        if bubble:
+            from voicevault.dictate.bubble import Bubble
+
+            Bubble(d, hotkey).run()
+        else:
+            while True:
+                time.sleep(1)
+    except KeyboardInterrupt:
+        pass
+
+
+def _llm_or_exit(cfg):
+    from voicevault.ai.llm import LLM
+
+    llm = LLM.from_config(cfg)
+    st = llm.status()
+    if not st["ok"]:
+        if st["missing"]:
+            console.print("[red]Missing local AI models.[/red] Run: " + "; ".join(f"ollama pull {m}" for m in st["missing"]))
+        else:
+            console.print(f"[red]No local AI server at {cfg.llm_url}.[/red] Install Ollama (https://ollama.com), then: ollama pull {cfg.llm_model}; ollama pull {cfg.embed_model}")
+        raise typer.Exit(1)
+    return llm
+
+
+@app.command()
+def summarize(entry: Annotated[str, typer.Argument(help="Entry id, prefix or 'last'.")] = "last") -> None:
+    """Summarize a recording with the local AI (key points, decisions, action items) and save it."""
+    from voicevault.ai.assist import summarize_entry
+
+    cfg = load_config()
+    llm = _llm_or_exit(cfg)
+    v = _vault(cfg)
+    eid = v.resolve(entry)
+    with console.status("Summarizing with the local AI …") as st:
+        s = summarize_entry(v, eid, llm, progress=lambda i, n: st.update(f"Summarizing part {i} of {n} …"))
+    from rich.markdown import Markdown
+
+    console.print(Markdown(s))
+    console.print(f"[green]saved[/green] to {v.paths(eid)['md']}", highlight=False)
+
+
+@app.command()
+def ask(
+    question: Annotated[list[str], typer.Argument(help="Your question, e.g. what did I say about the budget?")],
+    tag: Annotated[list[str] | None, typer.Option("--tag", "-t")] = None,
+) -> None:
+    """Ask a question about everything you have recorded; answers cite the recordings."""
+    from voicevault.ai.assist import answer
+    from voicevault.ai.semantic import SemanticIndex
+
+    cfg = load_config()
+    llm = _llm_or_exit(cfg)
+    sem = SemanticIndex(_index(cfg), llm)
+    with Progress(console=console, transient=True) as prog:
+        task = prog.add_task("Indexing recordings for search by meaning", total=None)
+        sem.sync(progress=lambda i, n: prog.update(task, completed=i, total=n))
+    with console.status("Thinking …"):
+        a = answer(" ".join(question), sem, llm, tags=tag)
+    from rich.markdown import Markdown
+
+    console.print(Markdown(a.text))
+    if a.sources:
+        console.print("\n[bold]Sources[/bold]")
+        for i, p in enumerate(a.sources, 1):
+            if a.cited and i not in a.cited:
+                continue
+            console.print(f"[cyan][{i}][/cyan] {p.created:%d %b %Y %H:%M} [dim]{p.id} @ {_clock(p.start)}[/dim]  {p.text[:110]}…", highlight=False)
+
+
+@app.command()
 def doctor() -> None:
     """Check hardware, models and folders."""
     from voicevault import hardware
@@ -476,6 +585,17 @@ def doctor() -> None:
     t.add_row("Device id", device_id())
     t.add_row("Model cache", str(models_dir()))
     t.add_row("Auto engine", pick_engine(cfg.language or "en"))
+    from voicevault.ai.llm import LLM
+
+    st = LLM.from_config(cfg).status()
+    if st["ok"]:
+        llm_row = f"[green]ready[/green] {cfg.llm_model} + {cfg.embed_model} at {cfg.llm_url}"
+    elif st["missing"]:
+        llm_row = "[yellow]missing models[/yellow]: run " + "; ".join(f"ollama pull {m}" for m in st["missing"])
+    else:
+        llm_row = f"[dim]not running ({cfg.llm_url}); summaries/ask need Ollama: https://ollama.com[/dim]"
+    t.add_row("Local AI", llm_row)
+    t.add_row("Dictation hotkey", f"hold {cfg.dictate_hotkey} (cleanup: {cfg.dictate_cleanup})")
     console.print(t)
     m = Table("Engine / model", "Downloaded", "License", "Description")
     for name, spec in MODELS.items():

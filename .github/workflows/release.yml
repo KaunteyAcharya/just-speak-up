@@ -30,22 +30,22 @@ jobs:
           python-version: "3.12"
       - name: Build
         working-directory: packaging
-        run: uv run --project .. --extra whisper --with pyinstaller pyinstaller voicevault.spec --noconfirm --clean --distpath ../dist/bin --workpath ../build
+        run: uv run --project .. --extra whisper --with pyinstaller pyinstaller juspeakup.spec --noconfirm --clean --distpath ../dist/bin --workpath ../build
       - name: Smoke test
-        run: dist/bin/voicevault/voicevault --version
+        run: dist/bin/juspeakup/juspeakup --version
       - name: Archive
         shell: bash
         run: |
           cd dist/bin
           if [ "${{ matrix.archive }}" = "zip" ]; then
-            7z a -tzip "../voicevault-${{ github.ref_name }}-${{ matrix.name }}.zip" voicevault >/dev/null
+            7z a -tzip "../juspeakup-${{ github.ref_name }}-${{ matrix.name }}.zip" juspeakup >/dev/null
           else
-            tar czf "../voicevault-${{ github.ref_name }}-${{ matrix.name }}.tar.gz" voicevault
+            tar czf "../juspeakup-${{ github.ref_name }}-${{ matrix.name }}.tar.gz" juspeakup
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: bin-${{ matrix.name }}
-          path: dist/voicevault-*
+          path: dist/juspeakup-*
 
   release:
     needs: binaries

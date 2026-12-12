@@ -1,5 +1,5 @@
 [project]
-name = "voicevault"
+name = "juspeakup"
 version = "0.1.0"
 description = "Free, fully local, accurate speech-to-text with a searchable voice history."
 readme = "README.md"
@@ -31,7 +31,7 @@ whisper = ["faster-whisper>=1.1"]
 gpu = ["faster-whisper>=1.1", "nvidia-cublas-cu12<12.9; platform_system != 'Darwin'", "nvidia-cudnn-cu12>=9,<10; platform_system != 'Darwin'"]
 
 [project.scripts]
-voicevault = "voicevault.cli:app"
+juspeakup = "juspeakup.cli:app"
 
 [dependency-groups]
 dev = [

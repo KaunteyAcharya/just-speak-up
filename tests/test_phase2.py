@@ -10,14 +10,14 @@ import numpy as np
 import pytest
 from typer.testing import CliRunner
 
-from voicevault.engines.base import Segment, Transcript
-from voicevault.search.index import Index, fts_query
-from voicevault.storage.vault import Vault, device_id
+from juspeakup.engines.base import Segment, Transcript
+from juspeakup.search.index import Index, fts_query
+from juspeakup.storage.vault import Vault, device_id
 
 
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("VOICEVAULT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path / "home"))
     return tmp_path
 
 
@@ -124,14 +124,14 @@ def cli_env(tmp_path, monkeypatch):
     (tmp_path / "home" / "config" / "config.toml").write_text(
         f'vault = "{(tmp_path / "vault").as_posix()}"\n', encoding="utf-8"
     )
-    monkeypatch.setattr("voicevault.engines.load_engine", lambda *a, **k: Fake())
+    monkeypatch.setattr("juspeakup.engines.load_engine", lambda *a, **k: Fake())
     wav = tmp_path / "memo.wav"
     sf.write(wav, np.zeros(16000, np.float32), 16000)
     return tmp_path, wav
 
 
 def test_cli_save_search_show_export_tag_delete(cli_env):
-    from voicevault.cli import app
+    from juspeakup.cli import app
 
     tmp_path, wav = cli_env
     run = CliRunner().invoke
@@ -167,10 +167,10 @@ def test_cli_save_search_show_export_tag_delete(cli_env):
 
 
 def test_cli_record_with_fake_mic(cli_env, monkeypatch):
-    from voicevault.cli import app
+    from juspeakup.cli import app
 
     monkeypatch.setattr(
-        "voicevault.audio.record.record", lambda **kw: np.full(16000 * 2, 0.01, dtype=np.float32)
+        "juspeakup.audio.record.record", lambda **kw: np.full(16000 * 2, 0.01, dtype=np.float32)
     )
     r = CliRunner().invoke(app, ["record", "-t", "idea"])
     assert r.exit_code == 0, r.output

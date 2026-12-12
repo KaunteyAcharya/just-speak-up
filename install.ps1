@@ -1,12 +1,12 @@
-# VoiceVault installer for Windows.
-#   irm https://raw.githubusercontent.com/OWNER/voicevault/main/install.ps1 | iex
+# JuSpeakUp installer for Windows.
+#   irm https://raw.githubusercontent.com/OWNER/juspeakup/main/install.ps1 | iex
 #
-# Installs uv (if missing), then VoiceVault as a command-line tool, with the
+# Installs uv (if missing), then JuSpeakUp as a command-line tool, with the
 # NVIDIA GPU extras when an NVIDIA GPU is present, and downloads the default
 # speech model. Nothing needs admin rights, an account or an API key.
 
 $ErrorActionPreference = "Stop"
-$Repo = if ($env:VOICEVAULT_REPO) { $env:VOICEVAULT_REPO } else { "OWNER/voicevault" }
+$Repo = if ($env:JUSPEAKUP_REPO) { $env:JUSPEAKUP_REPO } else { "OWNER/juspeakup" }
 
 function Say($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 
@@ -22,21 +22,21 @@ if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
     $Extra = "[gpu]"
 }
 
-Say "Installing VoiceVault"
+Say "Installing JuSpeakUp"
 $ok = $true
-try { uv tool install --python 3.12 --force "voicevault$Extra" } catch { $ok = $false }
+try { uv tool install --python 3.12 --force "juspeakup$Extra" } catch { $ok = $false }
 if (-not $ok -or $LASTEXITCODE -ne 0) {
     Say "Not on PyPI yet; installing from GitHub ($Repo)"
-    uv tool install --python 3.12 --force "voicevault$Extra @ git+https://github.com/$Repo"
+    uv tool install --python 3.12 --force "juspeakup$Extra @ git+https://github.com/$Repo"
 }
 uv tool update-shell | Out-Null
 $env:Path = "$env:USERPROFILE\.local\bin;$env:Path"
 
 Say "Downloading the default speech model (about 660 MB, once)"
-voicevault download
+juspeakup download
 
 Write-Host ""
-Write-Host "VoiceVault is installed. Open a new terminal and try:" -ForegroundColor Green
-Write-Host "  voicevault serve        # web UI in your browser"
-Write-Host "  voicevault record       # record from the microphone"
-Write-Host "  voicevault doctor       # check hardware and models"
+Write-Host "JuSpeakUp is installed. Open a new terminal and try:" -ForegroundColor Green
+Write-Host "  juspeakup serve        # web UI in your browser"
+Write-Host "  juspeakup record       # record from the microphone"
+Write-Host "  juspeakup doctor       # check hardware and models"

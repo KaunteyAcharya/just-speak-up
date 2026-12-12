@@ -8,15 +8,15 @@ from datetime import datetime
 import numpy as np
 import pytest
 
-from voicevault.ai.assist import answer, summarize_entry, summarize_text, time_filter
-from voicevault.ai.llm import LLM
-from voicevault.ai.semantic import SemanticIndex, chunk_segments
-from voicevault.dictate.agent import Dictator
-from voicevault.dictate.cleanup import basic_cleanup, clean, llm_cleanup
-from voicevault.dictate.hotkey import HoldDetector, parse_hotkey
-from voicevault.engines.base import Segment, Transcript
-from voicevault.search.index import Index
-from voicevault.storage.vault import Vault
+from juspeakup.ai.assist import answer, summarize_entry, summarize_text, time_filter
+from juspeakup.ai.llm import LLM
+from juspeakup.ai.semantic import SemanticIndex, chunk_segments
+from juspeakup.dictate.agent import Dictator
+from juspeakup.dictate.cleanup import basic_cleanup, clean, llm_cleanup
+from juspeakup.dictate.hotkey import HoldDetector, parse_hotkey
+from juspeakup.engines.base import Segment, Transcript
+from juspeakup.search.index import Index
+from juspeakup.storage.vault import Vault
 
 # ---------------- fakes ----------------
 
@@ -176,7 +176,7 @@ def test_summarize_short_and_long(monkeypatch):
     text = " ".join(["word"] * 100)
     assert summarize_text(text, llm).startswith("**Key points**")
     assert len(llm.prompts) == 1
-    monkeypatch.setattr("voicevault.ai.assist.PART_WORDS", 40)
+    monkeypatch.setattr("juspeakup.ai.assist.PART_WORDS", 40)
     llm2 = FakeLLM("notes")
     summarize_text(text, llm2)
     assert len(llm2.prompts) == 4  # 3 parts + 1 combine
@@ -263,10 +263,10 @@ def test_llm_strips_reasoning(monkeypatch):
 def test_web_dictate_summarize_ask(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from voicevault.config import Config
-    from voicevault.web.app import create_app
+    from juspeakup.config import Config
+    from juspeakup.web.app import create_app
 
-    monkeypatch.setenv("VOICEVAULT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path / "home"))
     cfg = Config(vault=str(tmp_path / "vault"), keep_audio=False)
 
     class E:

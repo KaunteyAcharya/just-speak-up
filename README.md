@@ -1,4 +1,4 @@
-# VoiceVault
+# JuSpeakUp
 
 Free, fully local speech-to-text with a searchable history of everything you say.
 
@@ -6,39 +6,39 @@ Free, fully local speech-to-text with a searchable history of everything you say
 * **More accurate than plain Whisper on English.** The default engine is NVIDIA Parakeet TDT 0.6B, which runs on a plain CPU. Whisper large-v3-turbo is included for 99 languages.
 * **Type with your voice anywhere.** Hold Ctrl+Alt (or click the floating bubble), speak, release: the text appears in whatever app you're using.
 * **Local AI on top.** Meeting summaries with decisions and action items, and "what did I say about…?" answers that cite the exact recording, all on your own computer.
-* **Measured, not assumed.** `voicevault eval` scores every engine and every pipeline step on a public test set and on your own clips.
+* **Measured, not assumed.** `juspeakup eval` scores every engine and every pipeline step on a public test set and on your own clips.
 
-![VoiceVault web UI](docs/screenshot.png)
+![JuSpeakUp web UI](docs/screenshot.png)
 
 ## Install
 
 **Windows** (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/OWNER/voicevault/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/OWNER/juspeakup/main/install.ps1 | iex
 ```
 
 **macOS / Linux**:
 
 ```bash
-curl -LsSf https://raw.githubusercontent.com/OWNER/voicevault/main/install.sh | sh
+curl -LsSf https://raw.githubusercontent.com/OWNER/juspeakup/main/install.sh | sh
 ```
 
-The installers set up [uv](https://docs.astral.sh/uv/), install VoiceVault as a command (with NVIDIA GPU support when a GPU is found), and download the default model (about 660 MB, once). No admin rights needed.
+The installers set up [uv](https://docs.astral.sh/uv/), install JuSpeakUp as a command (with NVIDIA GPU support when a GPU is found), and download the default model (about 660 MB, once). No admin rights needed.
 
 Other ways:
-* **With uv or pipx:** `uv tool install voicevault` or `pipx install voicevault`. Add `[gpu]` for CUDA Whisper, `[whisper]` for CPU Whisper, `[eval]` to run benchmarks.
+* **With uv or pipx:** `uv tool install juspeakup` or `pipx install juspeakup`. Add `[gpu]` for CUDA Whisper, `[whisper]` for CPU Whisper, `[eval]` to run benchmarks.
 * **Standalone binary:** download a zip for Windows, macOS (Apple Silicon) or Linux from [Releases](../../releases). No Python needed. Whisper runs on CPU in the binary; use the pip install for GPU.
-* **From source:** `git clone`, then `uv sync --extra gpu` and `uv run voicevault doctor`.
+* **From source:** `git clone`, then `uv sync --extra gpu` and `uv run juspeakup doctor`.
 
 ## Quick start
 
 ```bash
-voicevault doctor                                # hardware, models and folders
-voicevault serve                                 # web UI in your browser
-voicevault transcribe meeting.m4a                # prints text
-voicevault transcribe talk.mp3 -f srt -o talk.srt
-voicevault transcribe ./recordings/ -f md        # a whole folder
+juspeakup doctor                                # hardware, models and folders
+juspeakup serve                                 # web UI in your browser
+juspeakup transcribe meeting.m4a                # prints text
+juspeakup transcribe talk.mp3 -f srt -o talk.srt
+juspeakup transcribe ./recordings/ -f md        # a whole folder
 ```
 
 ### Which engine for your computer
@@ -55,9 +55,9 @@ voicevault transcribe ./recordings/ -f md        # a whole folder
 ### Dictation: type with your voice in any app
 
 ```bash
-voicevault dictate                    # floating mic bubble + hold Ctrl+Alt to talk
-voicevault dictate -k ctrl_r          # hold Right Ctrl instead (or f9, ctrl+shift, ...)
-voicevault dictate --cleanup llm      # let the local AI tidy up what you said
+juspeakup dictate                    # floating mic bubble + hold Ctrl+Alt to talk
+juspeakup dictate -k ctrl_r          # hold Right Ctrl instead (or f9, ctrl+shift, ...)
+juspeakup dictate --cleanup llm      # let the local AI tidy up what you said
 ```
 
 * **Hold the hotkey**, speak, and let go. About a second later the text is typed where your cursor is, in Word, Gmail, Slack, VS Code or anything else.
@@ -77,13 +77,13 @@ These use a language model running on your own computer through [Ollama](https:/
 # install Ollama from https://ollama.com (Windows: winget install Ollama.Ollama), then:
 ollama pull qwen3:4b-instruct      # Qwen3-4B-Instruct-2507, Apache-2.0, 2.5 GB
 ollama pull nomic-embed-text       # search by meaning, Apache-2.0, 270 MB
-voicevault doctor                  # "Local AI: ready"
+juspeakup doctor                  # "Local AI: ready"
 ```
 
 ```bash
-voicevault summarize last                          # summary, key points, decisions, action items
-voicevault ask what did I decide about the launch date
-voicevault ask what did I say yesterday about the budget -t work
+juspeakup summarize last                          # summary, key points, decisions, action items
+juspeakup ask what did I decide about the launch date
+juspeakup ask what did I say yesterday about the budget -t work
 ```
 
 In the web UI, every recording has a **✨ Summarize** button, and the **✨ Ask** box answers questions with numbered citations. Click one to play that moment.
@@ -97,30 +97,30 @@ In the web UI, every recording has a **✨ Summarize** button, and the **✨ Ask
 ### Your voice vault
 
 ```bash
-voicevault record -t idea                  # live level meter; press Enter to stop; saved + transcribed
-voicevault transcribe memo.m4a --save      # add an existing recording
-voicevault search "budget review" --since 7d -t work
-voicevault list                            # newest entries
-voicevault show last                       # timestamped transcript
-voicevault export last -f srt -o talk.srt  # or: export --all -f md -o backup/
-voicevault tag last todo --remove idea
-voicevault delete <id>
+juspeakup record -t idea                  # live level meter; press Enter to stop; saved + transcribed
+juspeakup transcribe memo.m4a --save      # add an existing recording
+juspeakup search "budget review" --since 7d -t work
+juspeakup list                            # newest entries
+juspeakup show last                       # timestamped transcript
+juspeakup export last -f srt -o talk.srt  # or: export --all -f md -o backup/
+juspeakup tag last todo --remove idea
+juspeakup delete <id>
 ```
 
-Everything is stored as plain files in `~/VoiceVault` (set `vault = "..."` in `config.toml`):
+Everything is stored as plain files in `~/JuSpeakUp` (set `vault = "..."` in `config.toml`):
 
 ```
-VoiceVault/2026/12/11/2026-12-11T16-54-53_laptop-eb4a.opus   audio, about 180 KB per minute
-VoiceVault/2026/12/11/2026-12-11T16-54-53_laptop-eb4a.md     readable transcript with a YAML header
-VoiceVault/2026/12/11/2026-12-11T16-54-53_laptop-eb4a.json   segments, timestamps, confidences
+JuSpeakUp/2026/12/11/2026-12-11T16-54-53_laptop-eb4a.opus   audio, about 180 KB per minute
+JuSpeakUp/2026/12/11/2026-12-11T16-54-53_laptop-eb4a.md     readable transcript with a YAML header
+JuSpeakUp/2026/12/11/2026-12-11T16-54-53_laptop-eb4a.json   segments, timestamps, confidences
 ```
 
-Each file name includes this device's id, so two devices never write the same file and sync tools never conflict. The search index (SQLite FTS5) lives in your local cache, not in the vault. It updates itself from the files, so every device keeps its own index (`voicevault reindex` rebuilds it).
+Each file name includes this device's id, so two devices never write the same file and sync tools never conflict. The search index (SQLite FTS5) lives in your local cache, not in the vault. It updates itself from the files, so every device keeps its own index (`juspeakup reindex` rebuilds it).
 
 ### Web UI
 
 ```bash
-voicevault serve        # opens http://localhost:8765 (or the next free port)
+juspeakup serve        # opens http://localhost:8765 (or the next free port)
 ```
 
 * A record button with a live level meter (or press Space).
@@ -132,16 +132,16 @@ It listens only on this computer unless you pass `--lan`.
 
 ### From your phone
 
-Phone browsers only allow the microphone on HTTPS pages, so VoiceVault offers three free ways in:
+Phone browsers only allow the microphone on HTTPS pages, so JuSpeakUp offers three free ways in:
 
-**1. Same Wi-Fi: `voicevault serve --lan`**
+**1. Same Wi-Fi: `juspeakup serve --lan`**
 
 ```bash
-voicevault serve --lan
+juspeakup serve --lan
 ```
 
 * Prints a **QR code**: scan it with the phone camera.
-* Serves **HTTPS** with a certificate signed by a small certificate authority that VoiceVault creates on your computer. Nothing is sent anywhere.
+* Serves **HTTPS** with a certificate signed by a small certificate authority that JuSpeakUp creates on your computer. Nothing is sent anywhere.
 * The first visit shows a browser warning. Tap *Advanced → Proceed*, which is enough on Android Chrome, or open **`/setup`** on the phone and install the certificate once (needed on iPhone) to remove the warning for good.
 * Other devices need the **access key** that's built into the QR link. Once paired, the phone remembers it with a cookie. Without the key, anyone else on your Wi-Fi gets a "private" page, never your recordings. `--reset-key` logs out every phone.
 * Windows: allow the firewall prompt for *Private networks* the first time.
@@ -149,8 +149,8 @@ voicevault serve --lan
 **2. Anywhere: [Tailscale](https://tailscale.com) (free for personal use)**
 
 * Install Tailscale on the computer and the phone, and sign in on both with the same account.
-* Run `tailscale serve --bg 8765` (use the port VoiceVault printed) and open `https://<computer>.<tailnet>.ts.net` on the phone. Tailscale provides a real certificate, so there's no warning.
-* Alternatively, `voicevault serve --lan` also prints your Tailscale address when Tailscale is running.
+* Run `tailscale serve --bg 8765` (use the port JuSpeakUp printed) and open `https://<computer>.<tailnet>.ts.net` on the phone. Tailscale provides a real certificate, so there's no warning.
+* Alternatively, `juspeakup serve --lan` also prints your Tailscale address when Tailscale is running.
 
 **3. No setup: upload**
 
@@ -158,7 +158,7 @@ Record in the phone's voice memo app and upload the file in the web UI. This wor
 
 iPhone Safari can't play Ogg Opus, so the web UI automatically asks for an AAC (.m4a) copy. It's made on demand and cached outside your vault.
 
-Models download once on first use (with a progress bar and SHA-256 check) into your user cache folder. Fetch them ahead of time with `voicevault download parakeet-v2 silero-vad`.
+Models download once on first use (with a progress bar and SHA-256 check) into your user cache folder. Fetch them ahead of time with `juspeakup download parakeet-v2 silero-vad`.
 
 ## Engines
 
@@ -169,7 +169,7 @@ Models download once on first use (with a progress bar and SHA-256 check) into y
 | `qwen3-asr-0.6b` | Alibaba Qwen3-ASR 0.6B, int8 ONNX | 30 + 22 Chinese dialects | CPU | Native hotword biasing; no word timestamps |
 | `whisper-turbo` | OpenAI Whisper large-v3-turbo (CTranslate2) | 99 | CUDA GPU or CPU | Vocabulary via prompt |
 
-`--engine auto` (the default) uses Parakeet v2 for English and Whisper for everything else. To override it, set `engine = "..."` in `config.toml` (its path is shown by `voicevault doctor`).
+`--engine auto` (the default) uses Parakeet v2 for English and Whisper for everything else. To override it, set `engine = "..."` in `config.toml` (its path is shown by `juspeakup doctor`).
 
 ### How a recording is processed
 
@@ -185,7 +185,7 @@ Put names and jargon, one per line, in `hotwords.txt` in the config folder. Qwen
 
 ## Accuracy
 
-Results from `voicevault eval` on an RTX 2050 laptop (i5-11260H, 8 GB RAM), 100 LibriSpeech test-clean utterances spread over the whole set. Lower WER is better. "Speed" is seconds of audio per second of processing, including VAD.
+Results from `juspeakup eval` on an RTX 2050 laptop (i5-11260H, 8 GB RAM), 100 LibriSpeech test-clean utterances spread over the whole set. Lower WER is better. "Speed" is seconds of audio per second of processing, including VAD.
 
 | Engine | Variant | Test set | Clips | WER | Speed (× real time) |
 |---|---|---|---:|---:|---:|
@@ -214,22 +214,22 @@ Speeds in this run are low because other jobs shared the CPU. On an idle machine
 Re-run it on your machine and your own voice:
 
 ```bash
-voicevault eval --clips ./my-clips    # folder of audio files, each with a same-named .txt transcript
+juspeakup eval --clips ./my-clips    # folder of audio files, each with a same-named .txt transcript
 ```
 
 ## Syncing between devices
 
 The vault is plain files, and every file name carries the device id, so any file-sync tool works without conflicts. Point each device's `vault = "..."` at the synced folder; each device builds its own search index locally.
 
-* **[Syncthing](https://syncthing.net)** (recommended): free, open source, device to device with no cloud. Share the `VoiceVault` folder between your computers. On Android use Syncthing-Fork.
+* **[Syncthing](https://syncthing.net)** (recommended): free, open source, device to device with no cloud. Share the `JuSpeakUp` folder between your computers. On Android use Syncthing-Fork.
 * **Private git repo:** `git init` inside the vault, then commit and push on a schedule. Add `*.opus` to `.gitignore` if you only want transcripts in git.
-* **A cloud drive** (OneDrive, Google Drive, Dropbox, iCloud): put the vault inside the synced folder. This sends your recordings to that provider, which goes against VoiceVault's local-only approach, so pick it knowingly.
+* **A cloud drive** (OneDrive, Google Drive, Dropbox, iCloud): put the vault inside the synced folder. This sends your recordings to that provider, which goes against JuSpeakUp's local-only approach, so pick it knowingly.
 
 Opus audio takes about 10 MB per hour of speech. Set `keep_audio = false` to keep only transcripts.
 
 ## Privacy
 
-Everything runs locally, including the AI features: the speech models run inside VoiceVault, and the language model runs in Ollama on your own computer (VoiceVault talks to it at 127.0.0.1). The companies that made the models never receive anything. The only network traffic is the one-time model download from Hugging Face (and, if you run `eval`, the LibriSpeech test file). No telemetry, no analytics.
+Everything runs locally, including the AI features: the speech models run inside JuSpeakUp, and the language model runs in Ollama on your own computer (JuSpeakUp talks to it at 127.0.0.1). The companies that made the models never receive anything. The only network traffic is the one-time model download from Hugging Face (and, if you run `eval`, the LibriSpeech test file). No telemetry, no analytics.
 
 ## Models, licenses and attributions
 
@@ -268,7 +268,7 @@ The standalone binaries bundle ffmpeg (from [imageio-ffmpeg](https://github.com/
 ```bash
 uv sync --extra gpu --extra eval --group dev
 uv run pytest            # tests use fake engines; no model downloads
-uv run ruff check voicevault tests
+uv run ruff check juspeakup tests
 ```
 
 Releases: push a tag like `v0.2.0` and GitHub Actions builds the binaries and attaches them to a release.

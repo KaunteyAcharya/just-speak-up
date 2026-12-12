@@ -9,8 +9,8 @@ import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 
-from voicevault.config import Config
-from voicevault.engines.base import Segment, Transcript
+from juspeakup.config import Config
+from juspeakup.engines.base import Segment, Transcript
 
 
 class Fake:
@@ -25,9 +25,9 @@ class Fake:
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    from voicevault.web.app import create_app
+    from juspeakup.web.app import create_app
 
-    monkeypatch.setenv("VOICEVAULT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path / "home"))
     cfg = Config(vault=str(tmp_path / "vault"))
     with TestClient(create_app(cfg, engine_loader=Fake)) as c:
         yield c
@@ -47,7 +47,7 @@ def upload(client, tags="errand"):
 
 
 def test_home_and_static(client):
-    assert "VoiceVault" in client.get("/").text
+    assert "JuSpeakUp" in client.get("/").text
     assert client.get("/static/app.js").status_code == 200
 
 
@@ -103,9 +103,9 @@ def test_bad_upload(client):
 @pytest.fixture
 def remote(tmp_path, monkeypatch):
     """A client that looks like a phone on the network (not loopback)."""
-    import voicevault.web.app as webapp
+    import juspeakup.web.app as webapp
 
-    monkeypatch.setenv("VOICEVAULT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(webapp, "LOOPBACK", set())
     cfg = Config(vault=str(tmp_path / "vault"))
     with TestClient(webapp.create_app(cfg, engine_loader=Fake, key="s3cret")) as c:
@@ -130,9 +130,9 @@ def test_certificates_cover_all_names(tmp_path, monkeypatch):
 
     from cryptography import x509
 
-    from voicevault.web import net
+    from juspeakup.web import net
 
-    monkeypatch.setenv("VOICEVAULT_HOME", str(tmp_path))
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path))
     crt, key = net.ensure_server_cert(["localhost", "127.0.0.1", "192.168.1.20", "box.local"])
     cert = x509.load_pem_x509_certificate(crt.read_bytes())
     san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value

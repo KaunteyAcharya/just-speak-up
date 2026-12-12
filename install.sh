@@ -1,13 +1,13 @@
 #!/bin/sh
-# VoiceVault installer for macOS and Linux.
-#   curl -LsSf https://raw.githubusercontent.com/OWNER/voicevault/main/install.sh | sh
+# JuSpeakUp installer for macOS and Linux.
+#   curl -LsSf https://raw.githubusercontent.com/OWNER/juspeakup/main/install.sh | sh
 #
-# Installs uv (if missing), then VoiceVault as a command-line tool (with NVIDIA
+# Installs uv (if missing), then JuSpeakUp as a command-line tool (with NVIDIA
 # GPU extras on Linux when nvidia-smi is present) and downloads the default
 # speech model. No root, account or API key needed.
 set -eu
 
-REPO="${VOICEVAULT_REPO:-OWNER/voicevault}"
+REPO="${JUSPEAKUP_REPO:-OWNER/juspeakup}"
 say() { printf '\033[36m==> %s\033[0m\n' "$1"; }
 
 if ! command -v uv >/dev/null 2>&1; then
@@ -27,18 +27,18 @@ if [ "$(uname -s)" = "Linux" ] && ! ldconfig -p 2>/dev/null | grep -q libportaud
   say "      The web UI records through the browser and works without it."
 fi
 
-say "Installing VoiceVault"
-if ! uv tool install --python 3.12 --force "voicevault${EXTRA}"; then
+say "Installing JuSpeakUp"
+if ! uv tool install --python 3.12 --force "juspeakup${EXTRA}"; then
   say "Not on PyPI yet; installing from GitHub (${REPO})"
-  uv tool install --python 3.12 --force "voicevault${EXTRA} @ git+https://github.com/${REPO}"
+  uv tool install --python 3.12 --force "juspeakup${EXTRA} @ git+https://github.com/${REPO}"
 fi
 uv tool update-shell >/dev/null 2>&1 || true
 PATH="$HOME/.local/bin:$PATH"
 
 say "Downloading the default speech model (about 660 MB, once)"
-voicevault download
+juspeakup download
 
-printf '\n\033[32mVoiceVault is installed.\033[0m Open a new terminal and try:\n'
-echo "  voicevault serve        # web UI in your browser"
-echo "  voicevault record       # record from the microphone"
-echo "  voicevault doctor       # check hardware and models"
+printf '\n\033[32mJuSpeakUp is installed.\033[0m Open a new terminal and try:\n'
+echo "  juspeakup serve        # web UI in your browser"
+echo "  juspeakup record       # record from the microphone"
+echo "  juspeakup doctor       # check hardware and models"

@@ -8,12 +8,12 @@ import numpy as np
 import pytest
 from typer.testing import CliRunner
 
-from voicevault.audio.chunk import Chunk, merge_overlap, plan_chunks
-from voicevault.audio.io import SAMPLE_RATE, normalize_loudness
-from voicevault.engines.base import ChunkResult, Engine, Word, run_pipeline
-from voicevault.engines.sherpa import tokens_to_words
-from voicevault.evaluate import Item, make_long, normalize_text, wer
-from voicevault.export import render
+from juspeakup.audio.chunk import Chunk, merge_overlap, plan_chunks
+from juspeakup.audio.io import SAMPLE_RATE, normalize_loudness
+from juspeakup.engines.base import ChunkResult, Engine, Word, run_pipeline
+from juspeakup.engines.sherpa import tokens_to_words
+from juspeakup.evaluate import Item, make_long, normalize_text, wer
+from juspeakup.export import render
 
 SR = SAMPLE_RATE
 
@@ -154,10 +154,10 @@ def test_render_formats():
 def test_cli_transcribe_with_fake_engine(tmp_path, monkeypatch):
     import soundfile as sf
 
-    from voicevault import cli
+    from juspeakup import cli
 
-    monkeypatch.setenv("VOICEVAULT_HOME", str(tmp_path / "home"))
-    monkeypatch.setattr("voicevault.engines.load_engine", lambda *a, **k: FakeEngine())
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr("juspeakup.engines.load_engine", lambda *a, **k: FakeEngine())
     wav = tmp_path / "clip.wav"
     sf.write(wav, np.random.default_rng(2).normal(0, 0.1, 3 * SR).astype(np.float32), SR)
     res = CliRunner().invoke(cli.app, ["transcribe", str(wav), "--no-vad", "-f", "srt", "-o", str(tmp_path / "out.srt")])
@@ -166,16 +166,16 @@ def test_cli_transcribe_with_fake_engine(tmp_path, monkeypatch):
 
 
 def test_cli_doctor(tmp_path, monkeypatch):
-    from voicevault import cli
+    from juspeakup import cli
 
-    monkeypatch.setenv("VOICEVAULT_HOME", str(tmp_path))
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path))
     res = CliRunner().invoke(cli.app, ["doctor"])
     assert res.exit_code == 0, res.output
     assert "parakeet-v2" in res.output
 
 
 def test_plan_cuts_keeps_all_audio_and_prefers_pauses():
-    from voicevault.audio.chunk import plan_cuts
+    from juspeakup.audio.chunk import plan_cuts
 
     rng = np.random.default_rng(3)
     audio = rng.normal(0, 0.1, 60 * SR).astype(np.float32)
@@ -190,10 +190,39 @@ def test_plan_cuts_keeps_all_audio_and_prefers_pauses():
 
 def test_quiet_speech_is_not_dropped_by_vad(monkeypatch):
     """Regression: VAD missed quiet laptop-mic speech and the words were lost."""
-    import voicevault.audio.vad as vad
+    import juspeakup.audio.vad as vad
 
     monkeypatch.setattr(vad, "speech_regions", lambda a: [])  # VAD hears nothing
     audio = np.random.default_rng(4).normal(0, 0.02, 40 * SR).astype(np.float32)  # ~-34 dBFS
     tr = run_pipeline(FakeEngine(), audio, use_vad=True)
     assert tr.extra["chunks"] >= 2
     assert tr.segments[-1].end > 38  # the end of the recording was transcribed
+
+
+def test_migrate_from_old_name(tmp_path, monkeypatch):
+    """Old 'voicevault' folders are merged into 'juspeakup' folders; identity kept, nothing lost."""
+    import juspeakup.paths as P
+
+    monkeypatch.delenv("JUSPEAKUP_HOME", raising=False)
+    root = tmp_path / "Local"
+    monkeypatch.setattr(P, "user_config_dir", lambda app, appauthor=False: str(root / app))
+    monkeypatch.setattr(P, "user_cache_dir", lambda app, appauthor=False: str(root / app / "Cache"))
+    monkeypatch.setattr(P, "_done", False)
+    old = root / "voicevault"
+    (old / "Cache" / "models" / "parakeet-v2").mkdir(parents=True)
+    (old / "Cache" / "models" / "parakeet-v2" / "m.onnx").write_text("w")
+    (old / "certs").mkdir()
+    (old / "certs" / "ca.pem").write_text("ca")
+    (old / "device_id").write_text("laptop-aaaa")
+    (old / "access_key").write_text("secret")
+    new = root / "juspeakup"  # already partly created by a newer run
+    (new / "Cache" / "models" / "whisper-turbo").mkdir(parents=True)
+    (new / "device_id").write_text("laptop-bbbb")
+    assert P.config_dir() == new
+    assert (new / "device_id").read_text() == "laptop-aaaa"
+    assert (new / "access_key").read_text() == "secret"
+    assert (new / "certs" / "ca.pem").exists()
+    assert (new / "Cache" / "models" / "parakeet-v2" / "m.onnx").exists()
+    assert (new / "Cache" / "models" / "whisper-turbo").is_dir()
+    assert not old.exists()
+    assert P.cache_dir() == new / "Cache"

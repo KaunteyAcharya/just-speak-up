@@ -26,6 +26,6 @@ jobs:
       - name: Install
         run: uv sync --group dev
       - name: Lint
-        run: uv run ruff check voicevault tests
+        run: uv run ruff check juspeakup tests
       - name: Test (fake engines, no model downloads)
         run: uv run pytest -q

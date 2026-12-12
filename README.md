@@ -6,7 +6,7 @@ Free, fully local speech-to-text with a searchable history of everything you say
 * **More accurate than plain Whisper on English.** The default engine is NVIDIA Parakeet TDT 0.6B, which runs on a plain CPU. Whisper large-v3-turbo is included for 99 languages.
 * **Measured, not assumed.** `voicevault eval` scores every engine and every pipeline step on a public test set and on your own clips.
 
-> Status: **Phase 2 of 5**. Engines, `transcribe`, `eval`, recording, the plain-file vault and search work. The web UI, phone access and installers come next. See the [Roadmap](#roadmap).
+> Status: **Phase 3 of 5**. Engines, `transcribe`, `eval`, recording, the plain-file vault, search and the local web UI work. Phone access and installers come next. See the [Roadmap](#roadmap).
 
 ## Quick start (from source, for now)
 
@@ -42,6 +42,19 @@ VoiceVault/2026/12/11/2026-12-11T16-54-53_laptop-eb4a.json   segments, timestamp
 ```
 
 Each file name includes this device's id, so two devices never write the same file and sync tools never conflict. The search index (SQLite FTS5) lives in your local cache, not in the vault. It updates itself from the files, so every device keeps its own index (`voicevault reindex` rebuilds it).
+
+### Web UI
+
+```bash
+voicevault serve        # opens http://localhost:8765 (or the next free port)
+```
+
+* A record button with a live level meter (or press Space).
+* Drag-and-drop upload for voice memos, mp3, m4a, wav or video.
+* A searchable history with tag filters.
+* A transcript view: click any timestamp to play from there, edit lines in place (timestamps are kept), set a title and tags, copy, download or delete.
+
+It listens only on this computer unless you pass `--host 0.0.0.0`.
 
 Models download once on first use (with a progress bar and SHA-256 check) into your user cache folder. Fetch them ahead of time with `voicevault download parakeet-v2 silero-vad`.
 
@@ -125,7 +138,7 @@ Models considered and left out:
 
 1. ✅ Engine layer, `transcribe`, `eval`
 2. ✅ `record`, plain-file vault (`YYYY/MM/DD/<time>_<device>.{opus,md,json}`), SQLite FTS5 search
-3. Local web UI
+3. ✅ Local web UI
 4. Phone access (local HTTPS, Tailscale, upload fallback)
 5. Installers, standalone binaries, CI
 6. Later: push-to-talk dictation hotkey

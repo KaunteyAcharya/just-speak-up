@@ -304,6 +304,44 @@ def reindex() -> None:
     console.print(f"Indexed {n} entries from {cfg.vault_path}")
 
 
+def _free_port(host: str, start: int, tries: int = 20) -> int:
+    """First port from `start` that can be bound on `host` (another app may hold the default)."""
+    import socket
+
+    for p in range(start, start + tries):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind((host, p))
+                return p
+            except OSError:
+                continue
+    raise typer.BadParameter(f"Ports {start}-{start + tries - 1} are all in use; pass --port")
+
+
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="127.0.0.1 = this computer only; 0.0.0.0 = your local network.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option()] = 8765,
+    open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Open the browser.")] = True,
+) -> None:
+    """Start the local web UI."""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from voicevault.web.app import create_app
+
+    port = _free_port(host, port)
+    url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}"
+    console.print(f"VoiceVault web UI: [bold]{url}[/bold]  (Ctrl+C to stop)")
+    if host == "0.0.0.0":
+        console.print("[yellow]Reachable from your network. Phone browsers need HTTPS for the mic; see the README.[/yellow]")
+    if open_browser:
+        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    uvicorn.run(create_app(), host=host, port=port, log_level="warning")
+
+
 @app.command("eval")
 def eval_cmd(
     engines: Annotated[str, typer.Option(help="Comma-separated engines to compare.")] = "parakeet-v2,parakeet-v3,qwen3-asr-0.6b,whisper-turbo",

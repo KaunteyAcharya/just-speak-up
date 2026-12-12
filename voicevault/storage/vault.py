@@ -198,10 +198,30 @@ class Vault:
         _atomic_write(p["json"], json.dumps(e.to_json(), indent=2, ensure_ascii=False).encode("utf-8"))
         _atomic_write(p["md"], render_markdown(e).encode("utf-8"))
 
-    def update(self, entry_id: str, *, text: str | None = None, tags: list[str] | None = None, title: str | None = None) -> Entry:
-        """Edit an entry. New text replaces all segments with one segment."""
+    def update(
+        self,
+        entry_id: str,
+        *,
+        text: str | None = None,
+        segment_texts: list[str] | None = None,
+        tags: list[str] | None = None,
+        title: str | None = None,
+    ) -> Entry:
+        """Edit an entry.
+
+        `segment_texts` edits each segment in place and keeps its timestamps
+        (empty strings delete a segment). `text` replaces everything with one
+        segment, for free-form rewrites.
+        """
         e = self.load(entry_id)
-        if text is not None and text.strip() != e.text:
+        if segment_texts is not None:
+            if len(segment_texts) != len(e.segments):
+                raise ValueError("segment_texts must have one string per segment")
+            for seg, t in zip(e.segments, segment_texts, strict=True):
+                if t.strip() != seg.text:
+                    seg.text, seg.confidence = t.strip(), None
+            e.segments = [s for s in e.segments if s.text]
+        elif text is not None and text.strip() != e.text:
             end = e.segments[-1].end if e.segments else e.duration
             e.segments = [Segment(text.strip(), 0.0, end, None, e.language)]
         if tags is not None:

@@ -71,7 +71,10 @@ class Item:
 
 def librispeech(n: int = 200) -> list[Item]:
     """Load N test-clean utterances (downloads ~350 MB once)."""
-    import pyarrow.parquet as pq
+    try:
+        import pyarrow.parquet as pq
+    except ImportError as e:  # pragma: no cover
+        raise RuntimeError("`voicevault eval` needs the eval extra: pip install 'voicevault[eval]'") from e
     import soundfile as sf
     from huggingface_hub import hf_hub_download
 

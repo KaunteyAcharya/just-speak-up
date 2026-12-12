@@ -6,19 +6,49 @@ Free, fully local speech-to-text with a searchable history of everything you say
 * **More accurate than plain Whisper on English.** The default engine is NVIDIA Parakeet TDT 0.6B, which runs on a plain CPU. Whisper large-v3-turbo is included for 99 languages.
 * **Measured, not assumed.** `voicevault eval` scores every engine and every pipeline step on a public test set and on your own clips.
 
-> Status: **Phase 4 of 5**. Everything works from source, including recording from your phone. Installers and standalone binaries come next. See the [Roadmap](#roadmap).
+![VoiceVault web UI](docs/screenshot.png)
 
-## Quick start (from source, for now)
+## Install
+
+**Windows** (PowerShell):
+
+```powershell
+irm https://raw.githubusercontent.com/OWNER/voicevault/main/install.ps1 | iex
+```
+
+**macOS / Linux**:
 
 ```bash
-git clone <this repo> && cd voicevault
-uv sync                     # CPU engines (Parakeet, Qwen3-ASR)
-uv sync --extra gpu         # + Whisper with NVIDIA CUDA libraries
-uv run voicevault doctor    # shows hardware, models and folders
-uv run voicevault transcribe meeting.m4a            # prints text
-uv run voicevault transcribe talk.mp3 -f srt -o talk.srt
-uv run voicevault transcribe ./recordings/ -f md    # a whole folder
+curl -LsSf https://raw.githubusercontent.com/OWNER/voicevault/main/install.sh | sh
 ```
+
+The installers set up [uv](https://docs.astral.sh/uv/), install VoiceVault as a command (with NVIDIA GPU support when a GPU is found), and download the default model (about 660 MB, once). No admin rights needed.
+
+Other ways:
+* **With uv or pipx:** `uv tool install voicevault` or `pipx install voicevault`. Add `[gpu]` for CUDA Whisper, `[whisper]` for CPU Whisper, `[eval]` to run benchmarks.
+* **Standalone binary:** download a zip for Windows, macOS (Apple Silicon) or Linux from [Releases](../../releases). No Python needed. Whisper runs on CPU in the binary; use the pip install for GPU.
+* **From source:** `git clone`, then `uv sync --extra gpu` and `uv run voicevault doctor`.
+
+## Quick start
+
+```bash
+voicevault doctor                                # hardware, models and folders
+voicevault serve                                 # web UI in your browser
+voicevault transcribe meeting.m4a                # prints text
+voicevault transcribe talk.mp3 -f srt -o talk.srt
+voicevault transcribe ./recordings/ -f md        # a whole folder
+```
+
+### Which engine for your computer
+
+| Your hardware | Use | Expect |
+|---|---|---|
+| Any laptop or desktop, English | `parakeet-v2` (default) | about 10× real time on a 4-core CPU; 1 GB RAM |
+| NVIDIA GPU with 4 GB or more, any language | `whisper-turbo` | fast on GPU; about 1× real time on CPU |
+| CPU only, non-English | `parakeet-v3` (European languages) or `qwen3-asr-0.6b` | 2–5× real time |
+| Apple Silicon | `parakeet-v2`, or `qwen3-asr-0.6b` for other languages | CPU via ONNX |
+
+8 GB of RAM is enough for every engine. Set your choice with `engine = "..."` in `config.toml`.
 
 ### Your voice vault
 
@@ -143,6 +173,16 @@ Re-run it on your machine and your own voice:
 voicevault eval --clips ./my-clips    # folder of audio files, each with a same-named .txt transcript
 ```
 
+## Syncing between devices
+
+The vault is plain files, and every file name carries the device id, so any file-sync tool works without conflicts. Point each device's `vault = "..."` at the synced folder; each device builds its own search index locally.
+
+* **[Syncthing](https://syncthing.net)** (recommended): free, open source, device to device with no cloud. Share the `VoiceVault` folder between your computers. On Android use Syncthing-Fork.
+* **Private git repo:** `git init` inside the vault, then commit and push on a schedule. Add `*.opus` to `.gitignore` if you only want transcripts in git.
+* **A cloud drive** (OneDrive, Google Drive, Dropbox, iCloud): put the vault inside the synced folder. This sends your recordings to that provider, which goes against VoiceVault's local-only approach, so pick it knowingly.
+
+Opus audio takes about 10 MB per hour of speech. Set `keep_audio = false` to keep only transcripts.
+
 ## Privacy
 
 Everything runs locally. The only network traffic is the one-time model download from Hugging Face (and, if you run `eval`, the LibriSpeech test file). No telemetry, no analytics.
@@ -168,8 +208,19 @@ Models considered and left out:
 2. ✅ `record`, plain-file vault (`YYYY/MM/DD/<time>_<device>.{opus,md,json}`), SQLite FTS5 search
 3. ✅ Local web UI
 4. ✅ Phone access (local HTTPS, Tailscale, upload fallback)
-5. Installers, standalone binaries, CI
-6. Later: push-to-talk dictation hotkey
+5. ✅ Installers, standalone binaries, CI
+6. Next: automatic language detection (switch to Whisper for Hindi and other languages)
+7. Later: push-to-talk dictation hotkey, optional denoising (kept only if it lowers WER)
+
+## Development
+
+```bash
+uv sync --extra gpu --extra eval --group dev
+uv run pytest            # tests use fake engines; no model downloads
+uv run ruff check voicevault tests
+```
+
+Releases: push a tag like `v0.2.0` and GitHub Actions builds the binaries and attaches them to a release.
 
 ## License
 

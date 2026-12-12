@@ -1,0 +1,74 @@
+name: Release
+
+# Push a tag like v0.2.0 to build standalone binaries for Windows, macOS and
+# Linux and attach them to a GitHub Release. Publishing to PyPI is optional:
+# set the repository variable PUBLISH_PYPI=true after adding this repo as a
+# "trusted publisher" on pypi.org (free, no API token needed).
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  binaries:
+    name: binary / ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows-x64, archive: zip }
+          - { os: macos-14, name: macos-arm64, archive: tar.gz }
+          - { os: ubuntu-22.04, name: linux-x64, archive: tar.gz }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Build
+        working-directory: packaging
+        run: uv run --project .. --extra whisper --with pyinstaller pyinstaller voicevault.spec --noconfirm --clean --distpath ../dist/bin --workpath ../build
+      - name: Smoke test
+        run: dist/bin/voicevault/voicevault --version
+      - name: Archive
+        shell: bash
+        run: |
+          cd dist/bin
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            7z a -tzip "../voicevault-${{ github.ref_name }}-${{ matrix.name }}.zip" voicevault >/dev/null
+          else
+            tar czf "../voicevault-${{ github.ref_name }}-${{ matrix.name }}.tar.gz" voicevault
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.name }}
+          path: dist/voicevault-*
+
+  release:
+    needs: binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: assets/*
+          generate_release_notes: true
+
+  pypi:
+    needs: binaries
+    if: vars.PUBLISH_PYPI == 'true'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build
+      - uses: pypa/gh-action-pypi-publish@release/v1

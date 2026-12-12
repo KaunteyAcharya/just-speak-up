@@ -333,7 +333,7 @@ def serve(
     host: Annotated[str | None, typer.Option(help="Bind address (default 127.0.0.1, or 0.0.0.0 with --lan).")] = None,
     port: Annotated[int, typer.Option()] = 8765,
     https: Annotated[bool | None, typer.Option("--https/--http", help="HTTPS with a local certificate (default: on with --lan).")] = None,
-    open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Open the browser on this computer.")] = True,
+    open_browser: Annotated[bool | None, typer.Option("--open/--no-open", help="Open the browser on this computer (default: yes, except with --lan).")] = None,
     reset_key: Annotated[bool, typer.Option("--reset-key", help="Make a new access key (logs out all phones).")] = False,
 ) -> None:
     """Start the web UI. Use --lan to record from your phone."""
@@ -379,6 +379,8 @@ def serve(
         )
         if not use_https:
             console.print("[yellow]Plain HTTP: phone browsers will block the microphone (uploads still work).[/yellow]")
+    if open_browser is None:
+        open_browser = not lan  # --lan is for the phone; the laptop would only see a cert warning
     if open_browser:
         threading.Timer(1.5, lambda: webbrowser.open(local)).start()
     uvicorn.run(create_app(key=key), host=host, port=port, log_level="warning", **ssl)

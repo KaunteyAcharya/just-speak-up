@@ -6,7 +6,7 @@ Free, fully local speech-to-text with a searchable history of everything you say
 * **More accurate than plain Whisper on English.** The default engine is NVIDIA Parakeet TDT 0.6B, which runs on a plain CPU. Whisper large-v3-turbo is included for 99 languages.
 * **Measured, not assumed.** `voicevault eval` scores every engine and every pipeline step on a public test set and on your own clips.
 
-> Status: **Phase 3 of 5**. Engines, `transcribe`, `eval`, recording, the plain-file vault, search and the local web UI work. Phone access and installers come next. See the [Roadmap](#roadmap).
+> Status: **Phase 4 of 5**. Everything works from source, including recording from your phone. Installers and standalone binaries come next. See the [Roadmap](#roadmap).
 
 ## Quick start (from source, for now)
 
@@ -54,7 +54,35 @@ voicevault serve        # opens http://localhost:8765 (or the next free port)
 * A searchable history with tag filters.
 * A transcript view: click any timestamp to play from there, edit lines in place (timestamps are kept), set a title and tags, copy, download or delete.
 
-It listens only on this computer unless you pass `--host 0.0.0.0`.
+It listens only on this computer unless you pass `--lan`.
+
+### From your phone
+
+Phone browsers only allow the microphone on HTTPS pages, so VoiceVault offers three free ways in:
+
+**1. Same Wi-Fi: `voicevault serve --lan`**
+
+```bash
+voicevault serve --lan
+```
+
+* Prints a **QR code**: scan it with the phone camera.
+* Serves **HTTPS** with a certificate signed by a small certificate authority that VoiceVault creates on your computer. Nothing is sent anywhere.
+* The first visit shows a browser warning. Tap *Advanced → Proceed*, which is enough on Android Chrome, or open **`/setup`** on the phone and install the certificate once (needed on iPhone) to remove the warning for good.
+* Other devices need the **access key** that's built into the QR link. Once paired, the phone remembers it with a cookie. Without the key, anyone else on your Wi-Fi gets a "private" page, never your recordings. `--reset-key` logs out every phone.
+* Windows: allow the firewall prompt for *Private networks* the first time.
+
+**2. Anywhere: [Tailscale](https://tailscale.com) (free for personal use)**
+
+* Install Tailscale on the computer and the phone, and sign in on both with the same account.
+* Run `tailscale serve --bg 8765` (use the port VoiceVault printed) and open `https://<computer>.<tailnet>.ts.net` on the phone. Tailscale provides a real certificate, so there's no warning.
+* Alternatively, `voicevault serve --lan` also prints your Tailscale address when Tailscale is running.
+
+**3. No setup: upload**
+
+Record in the phone's voice memo app and upload the file in the web UI. This works over plain HTTP too. On iPhone, use Voice Memos → Share → *Save to Files* first.
+
+iPhone Safari can't play Ogg Opus, so the web UI automatically asks for an AAC (.m4a) copy. It's made on demand and cached outside your vault.
 
 Models download once on first use (with a progress bar and SHA-256 check) into your user cache folder. Fetch them ahead of time with `voicevault download parakeet-v2 silero-vad`.
 
@@ -139,7 +167,7 @@ Models considered and left out:
 1. ✅ Engine layer, `transcribe`, `eval`
 2. ✅ `record`, plain-file vault (`YYYY/MM/DD/<time>_<device>.{opus,md,json}`), SQLite FTS5 search
 3. ✅ Local web UI
-4. Phone access (local HTTPS, Tailscale, upload fallback)
+4. ✅ Phone access (local HTTPS, Tailscale, upload fallback)
 5. Installers, standalone binaries, CI
 6. Later: push-to-talk dictation hotkey
 

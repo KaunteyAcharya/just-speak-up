@@ -109,7 +109,9 @@ async function openEntry(id, seekTo = null) {
   $(".export", view).href = "data:text/markdown;charset=utf-8," + encodeURIComponent(toMarkdown(e));
   $(".export", view).download = `${e.id}.md`;
 
-  if (e.has_audio) player.src = `/api/entries/${encodeURIComponent(e.id)}/audio`;
+  // Safari/iPhone cannot play Ogg Opus: ask the server for AAC instead
+  const opusOk = player.canPlayType('audio/ogg; codecs="opus"') !== "";
+  if (e.has_audio) player.src = `/api/entries/${encodeURIComponent(e.id)}/audio${opusOk ? "" : "?format=m4a"}`;
   else player.remove();
 
   const terms = state.q.match(/\w+/g) || [];
@@ -222,7 +224,8 @@ function pickMime() {
 
 async function startRec() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    toast("This browser blocks the microphone here. Use HTTPS (see README) or upload a voice memo instead.", 6000);
+    toast("This browser only allows the microphone over HTTPS. Opening setup help…", 4000);
+    setTimeout(() => { location.href = "/setup"; }, 1500);
     return;
   }
   try {

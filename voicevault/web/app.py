@@ -7,13 +7,15 @@ phone browsers allow the microphone).
 
 from __future__ import annotations
 
+import hmac
+import subprocess
 import tempfile
 import threading
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -77,14 +79,57 @@ class EntryPatch(BaseModel):
     title: str | None = None
 
 
-def create_app(cfg: Config | None = None, engine_loader=None) -> FastAPI:
-    """Build the FastAPI app. `engine_loader` lets tests inject a fake engine."""
+LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
+OPEN_PATHS = {"/setup", "/ca.crt", "/static/style.css"}
+COOKIE = "vv_key"
+
+
+def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = None) -> FastAPI:
+    """Build the FastAPI app.
+
+    `engine_loader` lets tests inject a fake engine. Requests from other
+    devices must carry the access `key` (once via ?key=..., then a cookie);
+    requests from this computer never need it.
+    """
+    from voicevault.web.net import access_key
+
     cfg = cfg or load_config()
     vault = Vault(cfg.vault_path)
     engine = EngineHolder(cfg, engine_loader)
     engine.start()
     app = FastAPI(title="VoiceVault", version=__version__, docs_url="/api/docs", redoc_url=None)
     index_lock = threading.Lock()
+    secret = key or access_key()
+
+    @app.middleware("http")
+    async def require_key(request: Request, call_next):
+        client = request.client.host if request.client else ""
+        path = request.url.path
+        given = request.query_params.get("key")
+        if given is not None and hmac.compare_digest(given, secret):
+            # remember the device, then drop the key from the address bar
+            url = request.url.remove_query_params("key")
+            resp = RedirectResponse(str(url.path) + (f"?{url.query}" if url.query else ""), status_code=303)
+            resp.set_cookie(COOKIE, secret, max_age=400 * 86400, httponly=True, samesite="strict",
+                            secure=request.url.scheme == "https")
+            return resp
+        cookie = request.cookies.get(COOKIE, "")
+        if client in LOOPBACK or path in OPEN_PATHS or (cookie and hmac.compare_digest(cookie, secret)):
+            return await call_next(request)
+        if path.startswith("/api/"):
+            return JSONResponse({"detail": "Access key required. Scan the QR code from `voicevault serve --lan`."}, 401)
+        return HTMLResponse(LOCKED_PAGE, status_code=401)
+
+    @app.get("/setup", response_class=HTMLResponse)
+    def setup():
+        return (STATIC / "setup.html").read_text(encoding="utf-8")
+
+    @app.get("/ca.crt")
+    def ca_cert():
+        from voicevault.web.net import ca_der
+
+        return Response(ca_der(), media_type="application/x-x509-ca-cert",
+                        headers={"Content-Disposition": 'attachment; filename="VoiceVault-CA.crt"'})
 
     def index() -> Index:
         idx = Index(vault)
@@ -141,11 +186,28 @@ def create_app(cfg: Config | None = None, engine_loader=None) -> FastAPI:
         return entry_json(resolve(entry_id))
 
     @app.get("/api/entries/{entry_id}/audio")
-    def get_audio(entry_id: str):
-        p = vault.paths(resolve(entry_id))["opus"]
+    def get_audio(entry_id: str, format: str = "opus"):
+        """The recording. `format=m4a` serves AAC for Safari/iPhone (cached locally, outside the vault)."""
+        eid = resolve(entry_id)
+        p = vault.paths(eid)["opus"]
         if not p.exists():
             raise HTTPException(404, "No audio saved for this entry")
-        return FileResponse(p, media_type="audio/ogg")
+        if format != "m4a":
+            return FileResponse(p, media_type="audio/ogg")
+        from voicevault.audio.io import ffmpeg_exe
+        from voicevault.paths import cache_dir
+
+        out = cache_dir() / "m4a" / f"{eid}.m4a"
+        if not out.exists() or out.stat().st_mtime < p.stat().st_mtime:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            tmp = out.with_suffix(".tmp.m4a")
+            r = subprocess.run([ffmpeg_exe(), "-nostdin", "-loglevel", "error", "-y", "-i", str(p),
+                                "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", str(tmp)],
+                               capture_output=True, check=False)
+            if r.returncode != 0:
+                raise HTTPException(500, "Could not convert audio")
+            tmp.replace(out)
+        return FileResponse(out, media_type="audio/mp4")
 
     @app.patch("/api/entries/{entry_id}")
     def patch_entry(entry_id: str, patch: EntryPatch):
@@ -199,3 +261,13 @@ def create_app(cfg: Config | None = None, engine_loader=None) -> FastAPI:
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app
+
+
+LOCKED_PAGE = """<!DOCTYPE html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>VoiceVault: locked</title>
+<link rel="stylesheet" href="/static/style.css"></head>
+<body><main style="max-width:520px;margin:15vh auto;padding:20px" class="card">
+<h2>This VoiceVault is private</h2>
+<p>Open it by scanning the QR code that <code>voicevault serve --lan</code> prints on the computer,
+or add <code>?key=…</code> from that output to this address.</p>
+<p><a href="/setup">Phone setup help</a></p></main></body></html>"""

@@ -96,3 +96,58 @@ def test_edit_keeps_timestamps_then_delete(client):
 def test_bad_upload(client):
     r = client.post("/api/transcribe", files={"file": ("x.wav", b"not audio", "audio/wav")})
     assert r.status_code == 400
+
+
+# ---------- Phase 4: access key, certificates, phone setup ----------
+
+@pytest.fixture
+def remote(tmp_path, monkeypatch):
+    """A client that looks like a phone on the network (not loopback)."""
+    import voicevault.web.app as webapp
+
+    monkeypatch.setenv("VOICEVAULT_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(webapp, "LOOPBACK", set())
+    cfg = Config(vault=str(tmp_path / "vault"))
+    with TestClient(webapp.create_app(cfg, engine_loader=Fake, key="s3cret")) as c:
+        yield c
+
+
+def test_network_clients_need_the_key(remote):
+    assert remote.get("/api/entries").status_code == 401
+    assert "private" in remote.get("/").text
+    assert remote.get("/api/entries", params={"key": "wrong"}).status_code == 401
+    assert remote.get("/setup").status_code == 200  # help page stays open
+    assert remote.get("/ca.crt").headers["content-type"] == "application/x-x509-ca-cert"
+
+    r = remote.get("/?key=s3cret", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert "vv_key" in r.headers["set-cookie"] and "HttpOnly" in r.headers["set-cookie"]
+    assert remote.get("/api/entries").status_code == 200  # cookie now set
+
+
+def test_certificates_cover_all_names(tmp_path, monkeypatch):
+    import ipaddress
+
+    from cryptography import x509
+
+    from voicevault.web import net
+
+    monkeypatch.setenv("VOICEVAULT_HOME", str(tmp_path))
+    crt, key = net.ensure_server_cert(["localhost", "127.0.0.1", "192.168.1.20", "box.local"])
+    cert = x509.load_pem_x509_certificate(crt.read_bytes())
+    san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    assert "box.local" in san.get_values_for_type(x509.DNSName)
+    assert ipaddress.ip_address("192.168.1.20") in san.get_values_for_type(x509.IPAddress)
+    ca = x509.load_pem_x509_certificate(net.ensure_ca()[0].read_bytes())
+    assert cert.issuer == ca.subject
+    cert.verify_directly_issued_by(ca)
+    # same names again: certificate is reused, not re-issued
+    assert net.ensure_server_cert(["localhost"])[0].read_bytes() == crt.read_bytes()
+    assert net.access_key() == net.access_key() and len(net.access_key()) >= 20
+
+
+def test_m4a_audio_for_iphone(client):
+    e = upload(client)
+    r = client.get(f"/api/entries/{e['id']}/audio", params={"format": "m4a"})
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/mp4"
+    assert r.content[4:8] == b"ftyp"

@@ -305,10 +305,19 @@ def reindex() -> None:
 
 
 def _free_port(host: str, start: int, tries: int = 20) -> int:
-    """First port from `start` that can be bound on `host` (another app may hold the default)."""
+    """First port from `start` that is really free.
+
+    Windows lets 0.0.0.0:<port> be bound even while another program holds
+    127.0.0.1:<port>, after which "localhost" reaches that other program. So
+    a port only counts as free if nothing answers on it locally AND it binds.
+    """
     import socket
 
     for p in range(start, start + tries):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as c:
+            c.settimeout(0.3)
+            if c.connect_ex(("127.0.0.1", p)) == 0:
+                continue  # someone is already listening
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
                 s.bind((host, p))
@@ -320,26 +329,78 @@ def _free_port(host: str, start: int, tries: int = 20) -> int:
 
 @app.command()
 def serve(
-    host: Annotated[str, typer.Option(help="127.0.0.1 = this computer only; 0.0.0.0 = your local network.")] = "127.0.0.1",
+    lan: Annotated[bool, typer.Option("--lan", help="Open to your phone/other devices: HTTPS + access key + QR code.")] = False,
+    host: Annotated[str | None, typer.Option(help="Bind address (default 127.0.0.1, or 0.0.0.0 with --lan).")] = None,
     port: Annotated[int, typer.Option()] = 8765,
-    open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Open the browser.")] = True,
+    https: Annotated[bool | None, typer.Option("--https/--http", help="HTTPS with a local certificate (default: on with --lan).")] = None,
+    open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Open the browser on this computer.")] = True,
+    reset_key: Annotated[bool, typer.Option("--reset-key", help="Make a new access key (logs out all phones).")] = False,
 ) -> None:
-    """Start the local web UI."""
+    """Start the web UI. Use --lan to record from your phone."""
     import threading
     import webbrowser
 
     import uvicorn
 
+    from voicevault.web import net
     from voicevault.web.app import create_app
 
+    host = host or ("0.0.0.0" if lan else "127.0.0.1")
+    use_https = lan if https is None else https
     port = _free_port(host, port)
-    url = f"http://{'localhost' if host in ('127.0.0.1', '0.0.0.0') else host}:{port}"
-    console.print(f"VoiceVault web UI: [bold]{url}[/bold]  (Ctrl+C to stop)")
+    key = net.reset_access_key() if reset_key else net.access_key()
+    scheme = "https" if use_https else "http"
+    ssl = {}
+    if use_https:
+        crt, keyfile = net.ensure_server_cert()
+        ssl = {"ssl_certfile": str(crt), "ssl_keyfile": str(keyfile)}
+
+    local = f"{scheme}://localhost:{port}"
+    console.print(f"VoiceVault on this computer: [bold]{local}[/bold]   (Ctrl+C to stop)")
     if host == "0.0.0.0":
-        console.print("[yellow]Reachable from your network. Phone browsers need HTTPS for the mic; see the README.[/yellow]")
+        urls = [f"{scheme}://{ip}:{port}/?key={key}" for ip in net.lan_ips()]
+        ts = net.tailscale()
+        if ts and (ts.dns_name or ts.ip):
+            urls.append(f"{scheme}://{ts.dns_name or ts.ip}:{port}/?key={key}")
+        if urls:
+            console.print("\n[bold]On your phone[/bold] (same Wi-Fi), scan this or open the link:")
+            _print_qr(urls[0])
+            for u in urls:
+                console.print(f"  {u}", highlight=False)
+            if ts:
+                console.print("  [dim](the last link works from anywhere on your Tailscale network)[/dim]")
+        else:
+            console.print("[yellow]No network address found. Are you connected to Wi-Fi?[/yellow]")
+        console.print(
+            "\n[dim]The ?key= part pairs the phone once; keep it private (new key: --reset-key)."
+            + ("\nFirst visit shows a certificate warning: open /setup on the phone to remove it for good." if use_https else "")
+            + ("\nWindows: allow the firewall prompt for Private networks." if sys.platform == "win32" else "")
+            + "[/dim]"
+        )
+        if not use_https:
+            console.print("[yellow]Plain HTTP: phone browsers will block the microphone (uploads still work).[/yellow]")
     if open_browser:
-        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    uvicorn.run(create_app(), host=host, port=port, log_level="warning")
+        threading.Timer(1.5, lambda: webbrowser.open(local)).start()
+    uvicorn.run(create_app(key=key), host=host, port=port, log_level="warning", **ssl)
+
+
+def _print_qr(text: str) -> None:
+    """Show a QR code in the terminal (half-height blocks, works in Windows Terminal)."""
+    import qrcode
+
+    qr = qrcode.QRCode(border=2, error_correction=qrcode.constants.ERROR_CORRECT_L)
+    qr.add_data(text)
+    qr.make(fit=True)
+    m = qr.get_matrix()
+    if len(m) % 2:
+        m.append([False] * len(m[0]))
+    lines = []
+    for y in range(0, len(m), 2):
+        row = ""
+        for top, bottom in zip(m[y], m[y + 1], strict=True):
+            row += {(True, True): "█", (True, False): "▀", (False, True): "▄", (False, False): " "}[(top, bottom)]
+        lines.append(row)
+    console.print("\n".join(lines), style="black on white", highlight=False)
 
 
 @app.command("eval")

@@ -814,3 +814,6 @@ body, button, input, textarea, select { font-family: var(--font-display, var(--f
 .list .list-head, .listcol-head .hint, .chip-head, .segments .ts, .when { font-family: var(--font-display, var(--font)); }
 .rec-time, .listcol-head .hint, .when, .segments .ts, .hl-item small { font-variant-numeric: tabular-nums; }
 .rec-time, .stat b { font-family: var(--mono); font-weight: 300; }
+/* transcript reads as plain paragraphs; clicking a line still jumps the audio there */
+.segments .ts { display: none; }
+.segments li { grid-template-columns: 1fr !important; }

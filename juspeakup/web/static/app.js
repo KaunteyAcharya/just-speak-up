@@ -289,7 +289,7 @@ async function openEntry(id, seekTo = null) {
   const special = (t) => t === PIN || t === "topic" || [PROJECT, TOPIC, COLL].some((p) => t.startsWith(p));
   tagsIn.value = (e.tags || []).filter((t) => !special(t)).join(", ");
   $(".meta", view).textContent =
-    `${new Date(e.created).toLocaleString()} · ${clock(e.duration)} · ${e.engine}${e.language ? " · " + e.language : ""} · ${e.device}`;
+    `${new Date(e.created).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${new Date(e.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${clock(e.duration)}`;
   $(".export", view).href = "data:text/markdown;charset=utf-8," + encodeURIComponent(toMarkdown(e));
   $(".export", view).download = `${e.id}.md`;
 

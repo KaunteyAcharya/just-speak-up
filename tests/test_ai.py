@@ -304,3 +304,64 @@ def test_web_dictate_summarize_ask(tmp_path, monkeypatch):
     assert c.get("/manifest.webmanifest").json()["start_url"] == "/dictate"
     assert c.get("/sw.js").status_code == 200
     assert c.post("/api/ask", json={"question": " "}).status_code == 400
+
+
+def test_ju_questions_are_answered_not_typed():
+    from juspeakup.dictate.askju import question_from
+
+    assert question_from("Ju, when is the launch?") == "When is the launch?"
+    assert question_from("Hey Joo what did Arjun promise") == "What did Arjun promise"
+    assert question_from("okay, ju. who books the agency") == "Who books the agency"
+    assert question_from("June is the launch month") is None
+    assert question_from("Just send it") is None
+    assert question_from("Ju") is None
+
+    class AskEngine:
+        def transcribe(self, audio, **kw):
+            return tr("Ju, when is the launch?")
+
+    class FakeAsker:
+        def __init__(self):
+            self.asked = []
+
+        def ask(self, q, set_state):
+            self.asked.append(q)
+            return "January 27"
+
+        def stop(self):
+            pass
+
+    typed, saved, asker = [], [], FakeAsker()
+    d = Dictator(engine_loader=AskEngine, output=typed.append, save=lambda t, a: saved.append(t), asker=asker)
+    for _ in range(100):
+        if d.state == "idle":
+            break
+        time.sleep(0.01)
+    assert d.process(np.zeros(16000, np.float32)) == "January 27"
+    assert asker.asked == ["When is the launch?"] and typed == [] and saved == []
+    d.engine = WordEngine()
+    d.ask_next = True  # "Ask Ju a question" from the menu: no "Ju," needed
+    d.process(np.zeros(16000, np.float32))
+    assert asker.asked[-1] == "um hello world" and typed == []
+
+
+def test_asker_plays_the_answer(monkeypatch):
+    from juspeakup.ai.voice import to_wav
+    from juspeakup.dictate import askju
+
+    a = askju.Asker("http://x")
+    calls, played, states = [], [], []
+
+    def post(path, body, timeout=120):
+        calls.append(path)
+        if path == "/api/ask":
+            return {"answer": "The launch is on January 27 [1]. Arjun books it."}
+        if path == "/api/speak/split":
+            return {"sentences": ["The launch is on January 27.", "Arjun books it."]}
+        return to_wav(np.zeros(2400, np.float32), 24000)
+
+    monkeypatch.setattr(a, "_post", post)
+    monkeypatch.setattr(a, "_play", played.append)
+    a.ask("When is the launch?", lambda s, m="": states.append(s))
+    assert calls.count("/api/speak") == 2 and len(played) == 2
+    assert states == ["working", "speaking"] and a.answer == "The launch is on January 27. Arjun books it."

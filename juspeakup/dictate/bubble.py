@@ -31,6 +31,7 @@ BODY = {
     "idle": (255, 122, 138),
     "recording": (255, 77, 109),
     "working": (255, 178, 62),
+    "speaking": (255, 122, 138),
     "error": (150, 120, 140),
 }
 
@@ -125,7 +126,9 @@ def draw_ju(state: str, level: float, t: float, size: int = WIN) -> Image.Image:
             ell(ex + dx + 2.5, 60, 2.8, 2.8, (255, 255, 255))
 
     # mouth
-    if state == "recording":
+    if state == "speaking":
+        ell(60, 85, 7 - level * 1.5, 2 + level * 9, MOUTH)
+    elif state == "recording":
         ell(60, 85, 8 - level * 2, 2.5 + level * 10, MOUTH)
     elif state in ("loading", "sleeping"):
         ell(60, 84, 3, 2, MOUTH)
@@ -230,6 +233,10 @@ class Bubble:
         m.add_command(label=f"Hold {self.hotkey} to dictate" if self.hotkey else "Click Ju to dictate", state="disabled")
         if self.on_open:
             m.add_command(label="Open JuSpeakUp", command=self.on_open)
+        if self.d.asker is not None:
+            if self.d.state == "speaking":
+                m.add_command(label="Stop talking", command=self.d.asker.stop)
+            m.add_command(label='Ask Ju a question (or start with "Ju, ...")', command=self._ask)
         m.add_separator()
         m.add_command(label="Undo last dictation", command=lambda: self._later(self.d.undo_last))
         again = tk.Menu(m, tearoff=0)
@@ -249,6 +256,11 @@ class Bubble:
         m.add_command(label="Quit JuSpeakUp" if self.on_open else "Quit JuSpeakUp dictation", command=self.root.destroy)
         m.tk_popup(e.x_root, e.y_root)
 
+    def _ask(self) -> None:
+        """Listen for a question: click Ju (or let go of the hotkey) when done."""
+        self.d.ask_next = True
+        self.d.start()
+
     def _later(self, fn) -> None:
         """Run after the menu closes and focus is back in the user's app."""
         import threading
@@ -261,6 +273,8 @@ class Bubble:
 
     def _update_preview(self) -> None:
         text = self.d.partial if self.d.state == "recording" else ""
+        if self.d.state == "speaking" and self.d.asker is not None:
+            text = self.d.asker.answer
         if not text:
             if self.preview is not None:
                 self.preview.destroy()
@@ -275,7 +289,10 @@ class Bubble:
                                           justify="left", wraplength=320, font=("Segoe UI", 10))
             self.preview_label.pack()
             self.root.after(30, lambda: self.preview is not None and _no_activate(self.preview))
-        shown = text if len(text) < 240 else "…" + text[-240:]
+        if self.d.state == "speaking":
+            shown = text if len(text) < 600 else text[:600] + "…"
+        else:
+            shown = text if len(text) < 240 else "…" + text[-240:]
         self.preview_label.config(text=shown)
         self.preview.update_idletasks()
         w, h = self.preview.winfo_width(), self.preview.winfo_height()
@@ -308,6 +325,8 @@ class Bubble:
     def _tick(self) -> None:
         t = time.monotonic() - self.t0
         level = getattr(self.d.recorder, "level", 0.0) if self.d.state == "recording" else 0.0
+        if self.d.state == "speaking" and self.d.asker is not None:
+            level = self.d.asker.level
         frame = _for_window(draw_ju(self._face(), level, t))
         self.photo = ImageTk.PhotoImage(frame)
         self.c.itemconfig(self.item, image=self.photo)

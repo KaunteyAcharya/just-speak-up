@@ -487,10 +487,13 @@ def dictate(
     def saver(tr, audio):
         _vault(cfg).save(tr, audio=audio if cfg.keep_audio else None, tags=["dictation"])
 
+    from juspeakup.dictate.askju import Asker
+
     d = Dictator(
         engine_loader=lambda: load_engine(engine or cfg.engine, hotwords=cfg.hotwords(), language=cfg.language or None, device=cfg.device),
         cleanup=cleanup, method=cfg.dictate_method, save=saver if keep else None, llm=llm,
         live=cfg.dictate_live, whisper=cfg.dictate_whisper,
+        asker=Asker("http://127.0.0.1:8765"),  # "Ju, ..." questions go to `juspeakup serve`
     )
     d.listeners.append(lambda: console.print(f"[dim]{d.state}:[/dim] {d.message}", highlight=False))
     listen_hotkey(hotkey, d)
@@ -572,9 +575,11 @@ def desktop_app(
     def saver(tr, audio):
         _vault(cfg).save(tr, audio=audio if cfg.keep_audio else None, tags=["dictation"])
 
+    from juspeakup.dictate.askju import Asker
+
     d = Dictator(engine_loader=shared_engine, cleanup=cfg.dictate_cleanup if llm or cfg.dictate_cleanup != "llm" else "basic",
                  method=cfg.dictate_method, save=saver if cfg.dictate_save else None, llm=llm,
-                 live=cfg.dictate_live, whisper=cfg.dictate_whisper)
+                 live=cfg.dictate_live, whisper=cfg.dictate_whisper, asker=Asker(url))
     listen_hotkey(cfg.dictate_hotkey, d)
     win = _Window(url)
     shown.append(win.open)

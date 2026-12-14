@@ -163,6 +163,8 @@ class Dictator:
     app_probe: Callable[[], tuple[str, str]] = extras.foreground_app
     partial: str = ""  # live words so far
     history: deque = field(default_factory=lambda: deque(maxlen=10))  # last typed texts, newest first
+    asker: object | None = None  # askju.Asker: "Ju, ..." questions are answered out loud
+    ask_next: bool = False  # the next utterance is a question even without "Ju, ..."
 
     def __post_init__(self) -> None:
         self.engine = None
@@ -193,6 +195,11 @@ class Dictator:
     # ---------- controls (called from the hotkey thread or the UI) ----------
 
     def start(self) -> None:
+        if self.state == "speaking" and self.asker is not None:
+            self.asker.stop()  # talking over Ju interrupts it
+            t_end = time.monotonic() + 1
+            while self.state == "speaking" and time.monotonic() < t_end:
+                time.sleep(0.02)
         with self._lock:
             if self.state not in ("idle", "loading") or self.recorder._stream is not None:
                 return
@@ -251,6 +258,9 @@ class Dictator:
                 self._set("idle" if self.engine else "loading", "Cancelled")
 
     def toggle(self) -> None:
+        if self.state == "speaking" and self.asker is not None:
+            self.asker.stop()
+            return
         if self.state == "recording":
             self.stop()
         else:
@@ -304,6 +314,13 @@ class Dictator:
         raw = tr.text.strip()
         if not raw:
             return ""
+        if self.asker is not None:
+            from juspeakup.dictate.askju import question_from
+
+            q = question_from(raw) or (raw if self.ask_next else None)
+            self.ask_next = False
+            if q:
+                return self.asker.ask(q, self._set)
         self._wait_keys_released()
 
         # "Make this shorter" with text selected: rewrite the selection with the local AI.

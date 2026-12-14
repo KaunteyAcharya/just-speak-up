@@ -485,7 +485,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
 
     @app.get("/api/settings/app")
     def get_app_settings():
-        return {"check_updates": cfg.check_updates, "user_name": cfg.user_name,
+        return {"check_updates": cfg.check_updates, "user_name": cfg.user_name, "about_me": cfg.about_me,
                 "voice_name": cfg.voice_name, "voice_speed": cfg.voice_speed}
 
     @app.put("/api/settings/app")
@@ -511,6 +511,9 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
                     bubble.set_personality(cfg.ju_color)
                 except Exception:  # noqa: BLE001 - no display or no tkinter: the page still changes
                     pass
+        if "about_me" in body:
+            cfg.about_me = str(body["about_me"]).strip()[:1500]
+            set_config_value("about_me", cfg.about_me)
         if "user_name" in body:
             cfg.user_name = str(body["user_name"]).strip()[:60]
             set_config_value("user_name", cfg.user_name)
@@ -663,7 +666,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             set_config_value("user_name", heard)
         n = len(vault.json_files())
         about = (f"The user has {n} recording{'s' if n != 1 else ''} saved. "
-                 f"You're sitting at the edge of their screen; they hold {cfg.dictate_hotkey} to talk to you.")
+                 f"You're sitting at the edge of their screen; they hold {cfg.dictate_hotkey} to talk to you." + (f" What they told you about themselves: {cfg.about_me}" if cfg.about_me else ""))
         from juspeakup.home import count_ask
 
         count_ask()
@@ -689,7 +692,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             raise HTTPException(400, "Empty question")
         n = len(vault.json_files())
         about = (f"The user has {n} recording{'s' if n != 1 else ''} saved. "
-                 f"You're sitting at the edge of their screen; they hold {cfg.dictate_hotkey} to talk to you.")
+                 f"You're sitting at the edge of their screen; they hold {cfg.dictate_hotkey} to talk to you." + (f" What they told you about themselves: {cfg.about_me}" if cfg.about_me else ""))
         heard = name_from(body.question)
         if heard and heard != cfg.user_name:
             from juspeakup.config import set_config_value

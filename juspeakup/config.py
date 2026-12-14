@@ -58,7 +58,8 @@ class Config:
     ju_mode: str = "type"
     ju_color: str = "volt"          # Ju's personality colour           # the bubble: "type" (types what you say) or "talk" (answers you out loud)
     auto_topics: bool = True        # local AI adds topic chips to new recordings
-    user_name: str = ""            # what Ju calls you (say "Ju, my name is ..." or set it in Settings)
+    user_name: str = ""
+    about_me: str = ""             # what you told Ju about yourself (stays on this computer)            # what Ju calls you (say "Ju, my name is ..." or set it in Settings)
     check_updates: bool = True      # ask GitHub once a day whether a newer version exists (sends nothing about you)
     llm_provider: str = "ollama"
     llm_url: str = "http://127.0.0.1:11434"

@@ -138,3 +138,13 @@ def test_follow_up_question_is_rewritten_for_search():
     assert seen["q"] == "What did Neha say about the launch budget?"
     assert [m["role"] for m in seen["messages"]] == ["system", "user", "assistant", "user"]
     assert a.cited == [1]
+
+
+def test_snippets_work_inside_sentences():
+    from juspeakup.dictate.extras import finish
+
+    sn = {"My Portfolio Website": "https://kaunteyacharya.com/"}
+    assert finish("My portfolio website.", snippets=sn, dictionary={}).text == "https://kaunteyacharya.com/"
+    assert finish("Here is my portfolio website, check it.", snippets=sn, dictionary={}).text == \
+        "Here is https://kaunteyacharya.com/, check it."
+    assert finish("my portfolio site", snippets=sn, dictionary={}).text != "https://kaunteyacharya.com/"

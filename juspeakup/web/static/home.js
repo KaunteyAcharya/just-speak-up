@@ -55,55 +55,57 @@ async function renderHome() {
     "What did I promise this week?", "Summarise today",
   ].slice(0, 5);
   const maxMin = Math.max(1, ...d.week.map((w) => w.minutes));
-  const tile = (n, label, sub = "") => `<div class="tile"><b>${n}</b><span>${label}</span>${sub ? `<small>${sub}</small>` : ""}</div>`;
   const link = (x) => `<li><button class="hl-item" data-open="${H(x.id)}"><span>${H(x.text.replace(/\*\*/g, ""))}</span><small>${short(x.created)}</small></button></li>`;
 
+  const stat = (n, label) => `<div class="stat"><b>${n}</b><span>${label}</span></div>`;
+  const total = d.week.reduce((a, w) => a + w.minutes, 0);
   box.innerHTML = `
   <div class="home-hero">
     <div class="home-date">${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div>
     <h1>${H(greeting(me.user_name))}.</h1>
     <form class="home-ask" id="homeAsk"><input id="homeQ" placeholder="Ask Ju about anything you said…" autocomplete="off"><button class="btn primary">Ask</button></form>
     <div class="home-chips">${ideas.map((q) => `<button class="chip-q" data-q="${H(q)}">${H(q)}</button>`).join("")}</div>
-    ${recent.length ? `<div class="home-recent"><span>Recent:</span>${recent.map((q) => `<button data-q="${H(q)}">${H(q)}</button>`).join("")}</div>` : ""}
+    ${recent.length ? `<div class="home-recent"><span>Recent</span>${recent.map((q) => `<button data-q="${H(q)}">${H(q)}</button>`).join("")}</div>` : ""}
   </div>
 
-  <section class="home-sec">
-    <h2>/ today</h2>
-    <div class="tiles">
-      ${tile(mins(t.minutes), "spoken")}
-      ${tile(t.words.toLocaleString(), "words")}
-      ${tile(t.dictations, "voice typing", "times you dictated")}
-      ${tile(t.recordings, "recordings")}
-      ${tile(t.asks, "questions to Ju")}
-      ${tile(d.streak, d.streak === 1 ? "day streak" : "days streak", "days in a row")}
-    </div>
-  </section>
+  <div class="hcard stats">
+    ${stat(mins(t.minutes), "spoken today")}${stat(t.words.toLocaleString(), "words")}${stat(t.dictations, "voice typing")}
+    ${stat(t.recordings, "recordings")}${stat(t.asks, "asked Ju")}${stat(d.streak, d.streak === 1 ? "day streak" : "day streak")}
+  </div>
 
-  ${d.ai ? `<section class="home-two">
-    <div class="home-card"><h2>/ to-dos Ju heard</h2>${d.todos.length ? `<ul class="hl">${d.todos.map(link).join("")}</ul>`
-      : `<p class="hint">No open to-dos in the last two weeks of summaries.</p>`}</div>
-    <div class="home-card"><h2>/ coming up</h2>${d.upcoming.length ? `<ul class="hl">${d.upcoming.map(link).join("")}</ul>`
-      : `<p class="hint">No dates mentioned in recent summaries.</p>`}</div>
-  </section>` : ""}
+  ${d.ai ? `<div class="hgrid two">
+    <div class="hcard"><h2>To-dos Ju heard</h2>${d.todos.length ? `<ul class="hl">${d.todos.map(link).join("")}</ul>`
+      : `<p class="hint">Nothing open from the last two weeks.</p>`}</div>
+    <div class="hcard"><h2>Coming up</h2>${d.upcoming.length ? `<ul class="hl">${d.upcoming.map(link).join("")}</ul>`
+      : `<p class="hint">No dates in recent summaries.</p>`}</div>
+  </div>` : ""}
 
-  <section class="home-two">
-    <div class="home-card"><h2>/ this week</h2>
+  <div class="hgrid three">
+    <div class="hcard"><h2>This week <small>${mins(total)} · ${d.week.reduce((a, w) => a + w.count, 0)} recordings</small></h2>
       <div class="bars">${d.week.map((w) => `<div class="bar-col" title="${short(w.day)}: ${mins(w.minutes)}, ${w.count} recordings">
-        <i style="height:${Math.max(3, (w.minutes / maxMin) * 100)}%"></i><span>${new Date(w.day).toLocaleDateString(undefined, { weekday: "narrow" })}</span></div>`).join("")}</div>
-      <p class="hint">${mins(d.week.reduce((a, w) => a + w.minutes, 0))} spoken · ${d.week.reduce((a, w) => a + w.count, 0)} recordings · ${d.week_asks} questions</p>
+        <i style="height:${Math.max(4, (w.minutes / maxMin) * 100)}%"></i><span>${new Date(w.day).toLocaleDateString(undefined, { weekday: "narrow" })}</span></div>`).join("")}</div>
     </div>
-    <div class="home-card"><h2>/ you talk about</h2>
-      ${d.people.length || d.topics.length ? `<div class="home-chips">${[...d.topics, ...d.people].slice(0, 12).map((x) =>
-        `<button class="chip-q" data-search="${H(x)}">${H(x)}</button>`).join("")}</div>` : `<p class="hint">Record a few more notes and the people and topics you mention show up here.</p>`}
+    <div class="hcard"><h2>You talk about</h2>
+      ${d.people.length || d.topics.length ? `<div class="home-chips tight">${[...d.topics, ...d.people].slice(0, 10).map((x) =>
+        `<button class="chip-q" data-search="${H(x)}">${H(x)}</button>`).join("")}</div>` : `<p class="hint">Topics and people you mention show up here.</p>`}
     </div>
-  </section>
+    <div class="hcard"><h2>About you <small id="aboutSaved"></small></h2>
+      <textarea id="aboutMe" rows="4" maxlength="1500" placeholder="Tell Ju about yourself: age, work, likes, dislikes, how you like answers… Stays on this computer.">${H(me.about_me || "")}</textarea>
+    </div>
+  </div>
 
-  <section class="home-sec">
-    <h2>/ latest <button class="see-all" data-page-go="recs">All ${d.total} recordings →</button></h2>
-    <div class="latest">${d.latest.map((x) => `<button class="latest-card" data-open="${H(x.id)}"><small>${short(x.created)} · ${mins(x.duration / 60)}</small><span>${H(x.title)}</span></button>`).join("")
-      || `<p class="hint">Nothing recorded yet. Tap Ju on the left, or hold Ctrl+Alt anywhere.</p>`}</div>
-  </section>`;
+  <div class="hcard">
+    <h2>Latest <button class="see-all" data-page-go="recs">All ${d.total} recordings →</button></h2>
+    ${d.latest.length ? `<ul class="hl">${d.latest.map((x) => `<li><button class="hl-item plain" data-open="${H(x.id)}"><span>${H(x.title)}</span><small>${short(x.created)} · ${mins(x.duration / 60)}</small></button></li>`).join("")}</ul>`
+      : `<p class="hint">Nothing recorded yet. Tap Ju on the left, or hold Ctrl+Alt anywhere.</p>`}
+  </div>`;
 
+  const ab = $("#aboutMe", box);
+  ab.onchange = async () => {
+    await fetch("/api/settings/app", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ about_me: ab.value }) });
+    $("#aboutSaved", box).textContent = "saved";
+    setTimeout(() => { const el = $("#aboutSaved", box); if (el) el.textContent = ""; }, 1800);
+  };
   $("#homeAsk", box).onsubmit = (e) => { e.preventDefault(); askFromHome($("#homeQ", box).value); };
   box.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => askFromHome(b.dataset.q)));
   box.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => openEntry(b.dataset.open)));

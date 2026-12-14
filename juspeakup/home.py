@@ -22,7 +22,8 @@ _STOP = set("""I I'm I've I'll I'd The A An And But So Then Also Okay OK Yes No 
 These Those It It's We We're We'll You You're They He She My Our Your There Here What When Where Why How Who
 Which If Or Not Just Now Well Oh Let Let's Can Could Should Would Will Do Did Does Is Are Was Were Be Been Maybe
 First Second Next Last Today Tomorrow Yesterday Monday Tuesday Wednesday Thursday Friday Saturday Sunday January
-February March April May June July August September October November December Ju Summary Key Decisions Action""".split())
+February March April May June July August September October November December Ju Jew Juju Summary Key Decisions Action
+Ctrl Alt Alter Shift Enter Tab Escape Delete Okay Hmm Sorry Please Thank Thanks Sure Right""".split())
 
 
 def _usage_file():
@@ -105,7 +106,7 @@ def home_data(entries, *, ai_ok: bool, now: datetime | None = None) -> dict:
         "ai": ai_ok,
         "todos": todos,
         "upcoming": upcoming,
-        "people": [n for n, c in names.most_common(8) if c >= 2],
+        "people": [n for n, c in names.most_common(8) if c >= 3],
         "topics": [n for n, _ in topics.most_common(6)],
         "latest": latest,
     }

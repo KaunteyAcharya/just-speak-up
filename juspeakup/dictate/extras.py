@@ -147,6 +147,21 @@ def match_snippet(text: str, snippets: dict[str, str]) -> str | None:
     return None
 
 
+def insert_snippets(text: str, snippets: dict[str, str]) -> str:
+    """Replace each trigger said inside a sentence with its text.
+
+    "Here's my portfolio website." -> "Here's https://kaunteyacharya.com/." Matching ignores
+    case and punctuation between the words; longer triggers win over shorter ones.
+    """
+    for trigger in sorted(snippets, key=len, reverse=True):
+        words = _norm(trigger).split()
+        if not words:
+            continue
+        pat = re.compile(r"\b" + r"[\s,.\-]+".join(map(re.escape, words)) + r"\b", re.I)
+        text = pat.sub(lambda m, b=snippets[trigger]: b, text)
+    return text
+
+
 # ---------- per-app style ----------
 
 STYLES = {
@@ -251,7 +266,8 @@ def finish(text: str, *, style: str = "normal", dictionary=None, snippets=None) 
     if action:
         return Finished("", action, style)
     t = apply_dictionary(t, load_dictionary() if dictionary is None else dictionary)
-    return Finished(apply_style(t, style), None, style)
+    t = apply_style(t, style)
+    return Finished(insert_snippets(t, snippets) if snippets else t, None, style)
 
 
 # ---------- rewrite selected text by voice ----------

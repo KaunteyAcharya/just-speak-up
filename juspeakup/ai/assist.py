@@ -233,7 +233,8 @@ _SMALL_TALK = re.compile(
     r"bye|goodbye|see\s+you|good\s+job|well\s+done|nice|cool|awesome)\b"
     r"|.*\b(?:how\s+are\s+you|how'?s\s+it\s+going|what'?s\s+up|what\s+are\s+you\s+(?:doing|up\s+to)|"
     r"who\s+are\s+you|what\s+are\s+you|what\s+can\s+you\s+do|what\s+is\s+your\s+name|what'?s\s+your\s+name|"
-    r"your\s+name|my\s+name|who\s+am\s+i|do\s+you\s+know\s+me|call\s+me\b|"
+    r"your\s+name|my\s+name|who\s+am\s+i|do\s+you\s+know\s+me|call\s+me\b|how\s+old\s+am\s+i|"
+    r"what\s+do\s+i\s+(?:like|love|hate|dislike|enjoy)|what\s+do\s+you\s+know\s+about\s+me|tell\s+me\s+about\s+me|"
     r"tell\s+me\s+a\s+joke|a\s+joke|make\s+me\s+(?:laugh|smile)|"
     r"what\s+time\s+is\s+it|what'?s\s+the\s+time|what\s+day\s+is\s+(?:it|today)|what'?s\s+the\s+date|today'?s\s+date|"
     r"are\s+you\s+(?:there|listening|awake|real|happy|ok|okay)|i\s+love\s+you|you'?re\s+(?:cute|great|awesome|funny))\b)",
@@ -248,6 +249,7 @@ JU_SYSTEM = (
     "Talk like a warm friend: short (one or two sentences), playful, never cheesy, no emojis, no Markdown. "
     "If asked for a joke, tell exactly one short, clean joke. "
     "{name_line} Right now: {now}. {about} "
+    "If they told you things about themselves (above), use them naturally when it fits; never invent more. "
     "Never claim to remember anything about the user's past or plans: that comes only from their "
     "recordings, which you search when they ask about them. If they ask about something they said "
     "or did, tell them to ask you about it directly, like 'Ju, what did I decide about ...'."

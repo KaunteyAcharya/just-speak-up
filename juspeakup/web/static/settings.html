@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JuSpeakUp Settings</title>
-  <link rel="stylesheet" href="/static/style.css?v=1.11">
+  <link rel="stylesheet" href="/static/style.css?v=1.12">
   <link rel="icon" href="/static/icon.svg">
   <style>
     .settings { max-width: 760px; margin: 0 auto; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
@@ -19,7 +19,7 @@
     .bar { display: flex; gap: 10px; align-items: center; }
     @media (max-width: 640px) { .snip { grid-template-columns: 1fr; } .tips { grid-template-columns: 1fr; } }
   </style>
-  <script src="/static/ju.js?v=1.11"></script>
+  <script src="/static/ju.js?v=1.12"></script>
 </head>
 <body>
   <header class="topbar">
@@ -66,6 +66,7 @@
     <section class="card">
       <h2>About you</h2>
       <div class="snip"><input id="userName" placeholder="Your name" maxlength="60" autocomplete="name" style="max-width:280px"></div>
+      <textarea id="aboutMe" rows="4" maxlength="1500" placeholder="Anything you'd like Ju to know: your age, work, what you like and dislike, how you like answers…" style="width:100%;margin-top:10px"></textarea>
       <p class="hint">What Ju calls you. You can also just tell it: hold the hotkey and say "Ju, my name is …". Stays on this computer.</p>
     </section>
     <section class="card">
@@ -111,6 +112,9 @@
       };
       const nm = document.getElementById("userName");
       nm.value = s.user_name || "";
+      const ab = document.getElementById("aboutMe");
+      ab.value = s.about_me || "";
+      ab.onchange = () => fetch("/api/settings/app", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ about_me: ab.value }) });
       nm.onchange = () => fetch("/api/settings/app", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_name: nm.value }) });
       box.onchange = () => fetch("/api/settings/app", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ check_updates: box.checked }) });
       const st = await (await fetch("/api/status")).json();

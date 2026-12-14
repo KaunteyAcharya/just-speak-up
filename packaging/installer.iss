@@ -50,6 +50,8 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; Value
 
 [Run]
 Filename: "{app}\JuSpeakUpApp.exe"; Description: "Start JuSpeakUp now"; Flags: nowait postinstall skipifsilent
+; after a one-click update (silent install) start the app again
+Filename: "{app}\JuSpeakUpApp.exe"; Flags: nowait; Check: RestartAfterUpdate
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/C taskkill /IM JuSpeakUpApp.exe /F"; Flags: runhidden; RunOnceId: "StopApp"
@@ -58,6 +60,12 @@ Filename: "{cmd}"; Parameters: "/C taskkill /IM JuSpeakUpApp.exe /F"; Flags: run
 WelcomeLabel2=This installs JuSpeakUp: speech to text that stays on this computer.%n%nThe first time it starts, it downloads the free speech model (about 650 MB) once. After that it works offline.
 
 [Code]
+function RestartAfterUpdate: Boolean;
+begin
+  { only the in-app updater passes /RESTART=1 }
+  Result := ExpandConstant('{param:RESTART|0}') = '1';
+end;
+
 function NeedsAddPath(Dir: string): Boolean;
 var
   Paths: string;

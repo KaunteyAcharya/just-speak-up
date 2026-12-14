@@ -464,7 +464,11 @@ def dictate(
     engine: Annotated[str | None, typer.Option("--engine", "-e")] = None,
 ) -> None:
     """Type with your voice in any app: hold the hotkey (or click the bubble), speak, release."""
-    from juspeakup.dictate.agent import Dictator, listen_hotkey
+    from juspeakup.dictate.agent import Dictator, claim_ju, listen_hotkey
+
+    if not claim_ju():
+        console.print("[yellow]Ju is already running on this computer.[/yellow] Use that one, or right-click it → Quit first.")
+        raise typer.Exit(1)
     from juspeakup.engines import load_engine
 
     cfg = load_config()
@@ -527,8 +531,20 @@ def desktop_app(
 
     marker = config_dir() / "app.url"
     running = _running_app(marker)
-    if running:  # already open: just show the page (second click on the shortcut)
-        webbrowser.open(running)
+    if running:  # already open: bring up its window (second click on the shortcut)
+        import urllib.request
+
+        try:
+            urllib.request.urlopen(urllib.request.Request(running + "/api/app/show", method="POST"), timeout=2)
+        except Exception:
+            webbrowser.open(running)
+        return
+
+    from juspeakup.dictate.agent import claim_ju
+
+    if not claim_ju():  # a Ju from `juspeakup dictate` (or an older install) is already on screen
+        _tell("Ju is already running on this computer (maybe from a terminal, 'juspeakup dictate').\n\n"
+              "Right-click that Ju and choose Quit, then open JuSpeakUp again.")
         return
 
     lock, cache = threading.Lock(), []
@@ -546,7 +562,9 @@ def desktop_app(
         llm = None
     port = _free_port("127.0.0.1", port)
     url = f"http://localhost:{port}"
-    server = uvicorn.Server(uvicorn.Config(create_app(cfg=cfg, engine_loader=shared_engine, key=net.access_key()),
+    shown = []  # set below: opens the app window (for a second click on the shortcut)
+    web = create_app(cfg=cfg, engine_loader=shared_engine, key=net.access_key(), on_show=lambda: shown and shown[0]())
+    server = uvicorn.Server(uvicorn.Config(web,
                                            host="127.0.0.1", port=port, log_level="warning", log_config=None))
     threading.Thread(target=server.run, daemon=True).start()
     marker.write_text(url, encoding="utf-8")
@@ -558,17 +576,75 @@ def desktop_app(
                  method=cfg.dictate_method, save=saver if cfg.dictate_save else None, llm=llm,
                  live=cfg.dictate_live, whisper=cfg.dictate_whisper)
     listen_hotkey(cfg.dictate_hotkey, d)
+    win = _Window(url)
+    shown.append(win.open)
     if open_browser:
-        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+        threading.Timer(1.0, win.open).start()
     from juspeakup.dictate.bubble import Bubble
 
     try:
-        Bubble(d, cfg.dictate_hotkey, on_open=lambda: webbrowser.open(url)).run()
+        Bubble(d, cfg.dictate_hotkey, on_open=win.open).run()
     except KeyboardInterrupt:
         pass
     finally:
+        win.close()
         server.should_exit = True
         marker.unlink(missing_ok=True)
+
+
+@app.command("window", hidden=True)
+def app_window(url: str) -> None:
+    """Show the JuSpeakUp page in its own app window (used by `juspeakup app`)."""
+    import webview
+
+    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+    from juspeakup.paths import config_dir
+
+    webview.create_window("JuSpeakUp", url, width=1280, height=860, min_size=(420, 560), background_color="#fff7f5")
+    webview.start(private_mode=False, storage_path=str(config_dir() / "window"))
+
+
+class _Window:
+    """The app window runs in its own process (it and Ju's bubble each need a main thread)."""
+
+    def __init__(self, url: str) -> None:
+        self.url, self.proc = url, None
+
+    def _cmd(self) -> list[str]:
+        if getattr(sys, "frozen", False):
+            return [sys.executable, "window", self.url]
+        return [sys.executable, "-m", "juspeakup.cli", "window", self.url]
+
+    def open(self) -> None:
+        import subprocess
+        import webbrowser
+
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()  # reopen in front
+        try:
+            import webview  # noqa: F401
+
+            self.proc = subprocess.Popen(self._cmd())
+        except Exception:
+            webbrowser.open(self.url)  # no window support here: use the browser
+
+    def close(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+
+
+def _tell(message: str) -> None:
+    """A small message box (the desktop app has no console to print to)."""
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showinfo("JuSpeakUp", message)
+        root.destroy()
+    except Exception:
+        console.print(message)
 
 
 def _running_app(marker) -> str | None:

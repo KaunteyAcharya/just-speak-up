@@ -15,4 +15,5 @@ if __name__ == "__main__":
         sys.stdout = sys.stderr = log
     from juspeakup.cli import app
 
-    app(["app", *sys.argv[1:]], prog_name="juspeakup")
+    args = sys.argv[1:]
+    app(args if args[:1] == ["window"] else ["app", *args], prog_name="juspeakup")

@@ -4,7 +4,7 @@
 from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 datas, binaries, hiddenimports = [], [], []
-for pkg in ("sherpa_onnx", "imageio_ffmpeg", "_sounddevice_data", "uvicorn", "faster_whisper", "ctranslate2"):
+for pkg in ("sherpa_onnx", "imageio_ffmpeg", "_sounddevice_data", "uvicorn", "faster_whisper", "ctranslate2", "webview", "clr_loader", "pythonnet"):
     try:
         d, b, h = collect_all(pkg)
     except Exception:

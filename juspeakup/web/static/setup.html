@@ -5,22 +5,45 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>JuSpeakUp: phone setup</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=1.2">
+  <script src="/static/ju.js?v=1.2"></script>
   <style>
     main { max-width: 680px; margin: 0 auto; padding: 20px; line-height: 1.55; }
     h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 28px; }
     ol li { margin: 6px 0; } code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
     .ok { color: #1a7f37; } .warn { color: var(--rec); }
+    .pair { text-align: center; padding: 22px; margin: 14px 0 6px; }
+    .pair img { width: 240px; height: 240px; background: #fff; border-radius: 16px; padding: 8px; margin: 10px auto; display: block; }
+    .pair .link { word-break: break-all; font-size: .85rem; }
+    details { margin-top: 18px; } summary { cursor: pointer; font-weight: 700; }
   </style>
 </head>
 <body>
 <main>
+  <p><a href="/">← Back to JuSpeakUp</a></p>
   <h1>Use JuSpeakUp from your phone</h1>
+
+  <section class="card pair" id="pairCard" hidden>
+    <p><b>Phone and computer on the same Wi-Fi?</b> Press the button, then point your phone's camera at the code.</p>
+    <button class="btn primary" id="pairBtn">Show my phone code</button>
+    <div id="pairOut" hidden>
+      <img id="qr" alt="QR code to open JuSpeakUp on your phone">
+      <p class="hint">Your phone will say the connection isn't private: tap <em>Advanced → Proceed</em> (it's your own computer).
+        To never see that again, follow step 3 below once.</p>
+      <p class="hint link" id="pairLink"></p>
+      <p class="hint">Windows may ask to let JuSpeakUp use the network: choose <em>Private networks</em> and Allow.
+        The code contains a private key that pairs this phone once: don't share it.</p>
+      <button class="btn" id="unpairBtn">Stop phone access</button>
+    </div>
+  </section>
+
   <p>Status here: <strong id="sc"></strong></p>
 
+  <details id="more">
+  <summary>Help and other ways</summary>
   <h2>Option 1: Same Wi-Fi (local HTTPS)</h2>
   <ol>
-    <li>On the computer, run <code>juspeakup serve --lan</code> and scan the QR code with your phone's camera.</li>
+    <li>On the computer, open JuSpeakUp → <b>Phone</b> → <em>Show my phone code</em> (or run <code>juspeakup serve --lan</code>), and scan the code with your phone's camera.</li>
     <li>Your browser will warn that the connection is not private, because JuSpeakUp made its own certificate.
       You can tap <em>Advanced → Proceed</em>. The microphone then works on Android Chrome, but iPhone needs step 3.</li>
     <li><strong>To remove the warning for good</strong>, install JuSpeakUp's certificate once:
@@ -48,13 +71,34 @@
   <p>Record in your phone's voice memo app, then open JuSpeakUp and tap <em>Drop audio files here</em> to upload it.
     On iPhone, Voice Memos → Share → <em>Save to Files</em> first. Uploads work over plain HTTP too.</p>
 
-  <p><a href="/">← Back to JuSpeakUp</a></p>
+  </details>
 </main>
 <script>
   const ok = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia;
   const sc = document.getElementById("sc");
   sc.textContent = ok ? "secure. Recording from the microphone works." : "not secure. Recording is blocked here; uploads still work.";
   sc.className = ok ? "ok" : "warn";
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+  const card = document.getElementById("pairCard");
+  card.hidden = !local;
+  if (!local) document.getElementById("more").open = true;
+  const show = (urls) => {
+    if (!urls.length) { document.getElementById("pairLink").textContent = "No Wi-Fi network found. Is this computer connected to Wi-Fi?"; return; }
+    document.getElementById("qr").src = "/api/qr.svg?text=" + encodeURIComponent(urls[0]);
+    document.getElementById("pairLink").textContent = urls.join("  ·  ");
+  };
+  document.getElementById("pairBtn").onclick = async (e) => {
+    e.target.disabled = true; e.target.textContent = "Starting…";
+    try {
+      const r = await (await fetch("/api/phone", { method: "POST" })).json();
+      document.getElementById("pairOut").hidden = false; e.target.hidden = true; show(r.urls);
+    } catch { e.target.textContent = "Couldn't start. Try again"; e.target.disabled = false; }
+  };
+  document.getElementById("unpairBtn").onclick = async () => {
+    await fetch("/api/phone", { method: "DELETE" });
+    document.getElementById("pairOut").hidden = true;
+    const b = document.getElementById("pairBtn"); b.hidden = false; b.disabled = false; b.textContent = "Show my phone code";
+  };
 </script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 [project]
 name = "juspeakup"
-version = "0.1.0"
+version = "0.2.0"
 description = "Free, fully local, accurate speech-to-text with a searchable voice history."
 readme = "README.md"
 license = "MIT"
@@ -24,6 +24,7 @@ dependencies = [
   "pynput>=1.7",
   "pillow>=10",
   "pyperclip>=1.8",
+  "pywebview>=5; platform_system == 'Windows'",  # app window (BSD-3; uses Windows' built-in Edge WebView2)
 ]
 
 [project.optional-dependencies]

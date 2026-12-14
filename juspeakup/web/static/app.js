@@ -171,6 +171,14 @@ async function loadTags() {
   const tags = await api("/api/tags");
   const box = $("#tagFilter");
   box.innerHTML = "";
+  if (state.tag || state.q) {  // one click back to everything
+    const c = document.createElement("button");
+    c.className = "chip clear-filter";
+    c.innerHTML = `✕ Clear ${state.tag ? "<b>" + esc(tagLabel(state.tag)) + "</b>" : "search"}${state.tag && state.q ? " and search" : ""}`;
+    c.title = "Show all recordings again";
+    c.onclick = () => { state.tag = null; state.q = ""; $("#q").value = ""; loadTags(); loadList(); };
+    box.append(c);
+  }
   const groups = [
     ["Projects", tags.filter((x) => x.tag.startsWith(PROJECT)), "project"],
     ["Collections", tags.filter((x) => x.tag.startsWith(COLL)), "collection"],
@@ -220,7 +228,7 @@ const refresh = () => Promise.all([loadList(), loadTags()]).catch((e) => toast(e
 
 $("#q").addEventListener("input", (e) => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { state.q = e.target.value; loadList(); }, 180);
+  searchTimer = setTimeout(() => { const had = !!state.q; state.q = e.target.value; loadList(); if (had !== !!state.q) loadTags(); }, 180);
 });
 
 // ---------------- entry view ----------------

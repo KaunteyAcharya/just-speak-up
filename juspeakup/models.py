@@ -157,3 +157,15 @@ def ensure_model(name: str) -> Path:
         json.dumps({"repo": spec.repo, "revision": spec.revision, "sha256": expected}, indent=2)
     )
     return target
+
+
+def download_progress() -> dict | None:
+    """The model download under way, if any: {'name', 'done_mb', 'total_mb'} (for the welcome screen)."""
+    for name, spec in MODELS.items():
+        folder = model_path(name)
+        if not folder.exists() or is_downloaded(name):
+            continue
+        done = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
+        if done:
+            return {"name": spec.name, "done_mb": round(done / 2**20), "total_mb": spec.size_mb}
+    return None

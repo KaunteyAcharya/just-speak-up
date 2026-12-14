@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hmac
 import subprocess
+import sys
 import tempfile
 import threading
 from datetime import datetime
@@ -100,7 +101,7 @@ OPEN_PATHS = {"/setup", "/ca.crt", "/static/style.css", "/manifest.webmanifest",
 COOKIE = "vv_key"
 
 
-def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = None, llm=None) -> FastAPI:
+def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = None, llm=None, on_show=None) -> FastAPI:
     """Build the FastAPI app.
 
     `engine_loader` lets tests inject a fake engine. Requests from other
@@ -167,8 +168,65 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         if client in LOOPBACK or path in OPEN_PATHS or (cookie and hmac.compare_digest(cookie, secret)):
             return await call_next(request)
         if path.startswith("/api/"):
-            return JSONResponse({"detail": "Access key required. Scan the QR code from `juspeakup serve --lan`."}, 401)
+            return JSONResponse({"detail": "Access key required. On the computer, open JuSpeakUp → Phone → Show my phone code, and scan it."}, 401)
         return HTMLResponse(LOCKED_PAGE, status_code=401)
+
+    # ---------- phone pairing (no terminal): a second, HTTPS listener on the Wi-Fi ----------
+    phone: dict = {}
+
+    def _local_only(request: Request) -> None:
+        if (request.client.host if request.client else "") not in LOOPBACK:
+            raise HTTPException(403, "Pair a phone from the computer itself.")
+
+    @app.post("/api/phone")
+    def phone_start(request: Request):
+        _local_only(request)
+        from juspeakup.web import net
+
+        if not phone:
+            import uvicorn
+
+            port = 8766
+            import socket as _s
+
+            for cand in range(8766, 8786):
+                with _s.socket() as t:
+                    try:
+                        t.bind(("0.0.0.0", cand))
+                        port = cand
+                        break
+                    except OSError:
+                        continue
+            crt, keyfile = net.ensure_server_cert()
+            srv = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=port, log_level="warning", log_config=None,
+                                                ssl_certfile=str(crt), ssl_keyfile=str(keyfile)))
+            threading.Thread(target=srv.run, daemon=True).start()
+            phone.update(port=port, server=srv)
+        urls = [f"https://{ip}:{phone['port']}/?key={secret}" for ip in net.lan_ips()]
+        ts = net.tailscale()
+        if ts and (ts.dns_name or ts.ip):
+            urls.append(f"https://{ts.dns_name or ts.ip}:{phone['port']}/?key={secret}")
+        return {"urls": urls, "port": phone["port"]}
+
+    @app.delete("/api/phone")
+    def phone_stop(request: Request):
+        _local_only(request)
+        if phone:
+            phone.pop("server").should_exit = True
+            phone.clear()
+        return {"ok": True}
+
+    @app.get("/api/qr.svg")
+    def qr_svg(request: Request, text: str):
+        _local_only(request)
+        import io
+
+        import qrcode
+        import qrcode.image.svg
+
+        buf = io.BytesIO()
+        qrcode.make(text, image_factory=qrcode.image.svg.SvgPathImage, box_size=12, border=2).save(buf)
+        return Response(buf.getvalue(), media_type="image/svg+xml")
 
     @app.get("/setup", response_class=HTMLResponse)
     def setup():
@@ -203,9 +261,83 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
     def home():
         return (STATIC / "index.html").read_text(encoding="utf-8")
 
+    # ---------- updates (installed Windows app) ----------
+    @app.get("/api/update")
+    def update_check(force: bool = False):
+        from juspeakup import updates
+
+        if not cfg.check_updates:
+            return {"enabled": False, "available": False}
+        try:
+            res = updates.check(force)
+        except Exception as e:
+            return {"enabled": True, "available": False, "error": str(e)}
+        return {"enabled": True, "one_click": updates.installed_app(), **res}
+
+    @app.post("/api/update")
+    def update_install():
+        from juspeakup import updates
+
+        if not updates.installed_app():
+            raise HTTPException(400, "One-click update is for the installed Windows app. Reinstall or upgrade with your installer.")
+        threading.Thread(target=updates.install, daemon=True).start()
+        return {"ok": True}
+
+    # ---------- one-click local AI setup (Ollama) ----------
+    pulls: dict = {}
+
+    def pull_models(names: list[str]) -> None:
+        import json as _json
+        import urllib.request as _u
+
+        for m in names:
+            pulls[m] = {"status": "starting", "done": 0, "total": 0}
+            try:
+                req = _u.Request(llm.url.rstrip("/") + "/api/pull", data=_json.dumps({"model": m}).encode(),
+                                 headers={"Content-Type": "application/json"})
+                with _u.urlopen(req, timeout=3600) as r:
+                    for line in r:
+                        ev = _json.loads(line or b"{}")
+                        if ev.get("error"):
+                            raise RuntimeError(ev["error"])
+                        pulls[m] = {"status": ev.get("status", ""), "done": ev.get("completed", pulls[m]["done"]),
+                                    "total": ev.get("total", pulls[m]["total"])}
+                pulls[m]["status"] = "success"
+            except Exception as e:
+                pulls[m] = {"status": "error", "error": str(e), "done": 0, "total": 0}
+
+    @app.get("/api/ai/setup")
+    def ai_setup_status():
+        st = llm.status()
+        running = st["error"] is None
+        return {"ollama": running, "ok": st["ok"], "missing": st["missing"], "pulls": pulls,
+                "models": [llm.model, llm.embed_model],
+                "download": "https://ollama.com/download/OllamaSetup.exe" if sys.platform == "win32" else "https://ollama.com/download"}
+
+    @app.post("/api/ai/setup")
+    def ai_setup_start():
+        st = llm.status()
+        if st["error"] is not None:
+            raise HTTPException(409, "Ollama isn't running. Install it from ollama.com, then try again.")
+        todo = [m for m in st["missing"] if pulls.get(m, {}).get("status") not in ("starting", "pulling manifest")]
+        if todo:
+            threading.Thread(target=pull_models, args=(todo,), daemon=True).start()
+        return {"started": todo}
+
+    @app.post("/api/app/show")
+    def app_show():
+        if on_show:
+            on_show()
+        return {"ok": bool(on_show)}
+
     @app.get("/api/status")
     def status():
-        return {"version": __version__, "vault": str(vault.root), **engine.status}
+        st = {"version": __version__, "vault": str(vault.root), **engine.status}
+        if st["state"] == "loading":
+            from juspeakup.models import download_progress
+
+            st["download"] = download_progress()
+        return st
 
     @app.get("/api/entries")
     def list_entries(q: str = "", tag: str | None = None, since: str | None = None, limit: int = 100):
@@ -343,6 +475,19 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         snips = {k.strip(): v for k, v in body.snippets.items() if k.strip() and v.strip()}
         extras.snippets_path().write_text(_json.dumps(snips, indent=2, ensure_ascii=False), encoding="utf-8")
         return get_dictation_settings()
+
+    @app.get("/api/settings/app")
+    def get_app_settings():
+        return {"check_updates": cfg.check_updates}
+
+    @app.put("/api/settings/app")
+    def put_app_settings(body: dict):
+        from juspeakup.config import set_config_value
+
+        if "check_updates" in body:
+            cfg.check_updates = bool(body["check_updates"])
+            set_config_value("check_updates", cfg.check_updates)
+        return get_app_settings()
 
     @app.get("/manifest.webmanifest")
     def manifest():

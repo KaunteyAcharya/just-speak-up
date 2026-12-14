@@ -54,6 +54,7 @@ class Config:
     dictate_live: bool = True       # show words while you speak (desktop bubble)
     dictate_whisper: bool = False   # boost quiet speech (whisper mode)
     auto_topics: bool = True        # local AI adds topic chips to new recordings
+    check_updates: bool = True      # ask GitHub once a day whether a newer version exists (sends nothing about you)
     llm_provider: str = "ollama"
     llm_url: str = "http://127.0.0.1:11434"
     llm_model: str = "qwen3:4b-instruct"
@@ -95,3 +96,19 @@ def load_config(path: Path | None = None) -> Config:
             if k in known:
                 setattr(cfg, k, v)
     return cfg
+
+
+def set_config_value(key: str, value: bool | int | str, path: Path | None = None) -> None:
+    """Change one setting in config.toml, keeping the rest of the file (and its comments) as they are."""
+    import json
+    import re
+
+    if key not in {f.name for f in fields(Config)}:
+        raise KeyError(key)
+    p = path or config_path()
+    text = p.read_text(encoding="utf-8") if p.exists() else ""
+    line = f"{key} = {json.dumps(value)}"
+    pat = re.compile(rf"^{re.escape(key)}\s*=.*$", re.M)
+    text = pat.sub(line, text, count=1) if pat.search(text) else (text.rstrip("\n") + "\n" if text.strip() else "") + line + "\n"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")

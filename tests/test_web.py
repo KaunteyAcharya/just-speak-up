@@ -161,3 +161,66 @@ def test_long_computer_names_still_get_certificates(tmp_path, monkeypatch):
     monkeypatch.setattr(net.socket, "gethostname", lambda: "Kaunteys-MacBook-Pro-with-a-really-long-name-1234567890.local")
     crt, key = net.ensure_server_cert(["a-very-long-name-" * 5 + ".local", "localhost"])
     assert crt and key
+
+
+def test_update_check_and_settings(client, monkeypatch):
+    from juspeakup import updates
+
+    monkeypatch.setattr(updates, "check", lambda force=False: {"current": "0.1.0", "latest": "0.2.0", "available": True, "notes": "", "url": "u"})
+    r = client.get("/api/update").json()
+    assert r["available"] and r["latest"] == "0.2.0" and r["one_click"] is False
+    assert client.post("/api/update").status_code == 400  # only the installed Windows app updates itself
+    assert client.put("/api/settings/app", json={"check_updates": False}).json() == {"check_updates": False}
+    assert client.get("/api/update").json() == {"enabled": False, "available": False}
+
+
+def test_version_compare():
+    from juspeakup.updates import _ver
+
+    assert _ver("v0.10.0") > _ver("0.9.9") and _ver("1.0.0") == _ver("v1.0.0")
+
+
+def test_set_config_value_keeps_other_lines(tmp_path):
+    from juspeakup.config import load_config, set_config_value
+
+    p = tmp_path / "config.toml"
+    p.write_text('# mine\nengine = "parakeet-v2"\ncheck_updates = true\n', encoding="utf-8")
+    set_config_value("check_updates", False, p)
+    set_config_value("vad", False, p)
+    text = p.read_text(encoding="utf-8")
+    assert "# mine" in text and 'engine = "parakeet-v2"' in text
+    cfg = load_config(p)
+    assert cfg.check_updates is False and cfg.vad is False
+
+
+def test_ai_setup_reports_missing_ollama(client):
+    r = client.get("/api/ai/setup").json()
+    assert set(r) >= {"ollama", "ok", "missing", "pulls", "download"}
+
+
+def test_download_progress(tmp_path, monkeypatch):
+    from juspeakup import models
+
+    monkeypatch.setattr(models, "model_path", lambda name: tmp_path / name)
+    name = next(iter(models.MODELS))
+    (tmp_path / name).mkdir()
+    (tmp_path / name / "part.onnx.incomplete").write_bytes(b"x" * 3 * 2**20)
+    p = models.download_progress()
+    assert p["done_mb"] == 3 and p["total_mb"] == models.MODELS[name].size_mb
+
+
+def test_phone_pairing_is_local_only(client):
+    r = client.get("/api/qr.svg", params={"text": "https://example/?key=x"})
+    assert r.status_code == 200 and r.content.startswith(b"<?xml")
+
+
+def test_only_one_ju():
+    from juspeakup.dictate import agent
+
+    first = agent.claim_ju() or agent._lock_sock is not None
+    assert first
+    held, agent._lock_sock = agent._lock_sock, None
+    try:
+        assert agent.claim_ju() is False  # a second Ju is refused while the first holds the lock
+    finally:
+        agent._lock_sock = held

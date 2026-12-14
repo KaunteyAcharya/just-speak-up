@@ -363,3 +363,29 @@ def listen_hotkey(spec: str, dictator: Dictator):
     listener.daemon = True
     listener.start()
     return listener
+
+
+_LOCK_PORT = 47651
+_lock_sock = None
+
+
+def claim_ju() -> bool:
+    """Make this the only Ju on the computer (False if another one is already running).
+
+    Holds a localhost port for the life of the process; the OS frees it when the process ends,
+    even after a crash, so a stale lock can never block Ju.
+    """
+    global _lock_sock
+    import socket
+
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if sys.platform == "win32":
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+    try:
+        s.bind(("127.0.0.1", _LOCK_PORT))
+        s.listen(1)
+    except OSError:
+        s.close()
+        return False
+    _lock_sock = s
+    return True

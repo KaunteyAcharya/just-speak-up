@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JuSpeakUp Settings</title>
-  <link rel="stylesheet" href="/static/style.css?v=1.0">
+  <link rel="stylesheet" href="/static/style.css?v=1.2">
   <link rel="icon" href="/static/icon.svg">
   <style>
     .settings { max-width: 760px; margin: 0 auto; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
@@ -19,7 +19,7 @@
     .bar { display: flex; gap: 10px; align-items: center; }
     @media (max-width: 640px) { .snip { grid-template-columns: 1fr; } .tips { grid-template-columns: 1fr; } }
   </style>
-  <script src="/static/ju.js?v=1.0"></script>
+  <script src="/static/ju.js?v=1.2"></script>
 </head>
 <body>
   <header class="topbar">
@@ -60,7 +60,23 @@
       <span id="msg" class="hint"></span>
     </div>
     <p class="hint">Changes apply to the next dictation, on the laptop and the phone.</p>
+    <section class="card">
+      <h2>Updates</h2>
+      <label class="row-switch"><input type="checkbox" id="checkUpdates"> Tell me when a new version of JuSpeakUp is out</label>
+      <p class="hint">Once a day JuSpeakUp asks GitHub for the newest version number. Nothing about you or your recordings is sent.</p>
+      <p class="hint" id="verLine"></p>
+    </section>
   </main>
+  <script>
+    (async () => {
+      const box = document.getElementById("checkUpdates");
+      const s = await (await fetch("/api/settings/app")).json();
+      box.checked = s.check_updates;
+      box.onchange = () => fetch("/api/settings/app", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ check_updates: box.checked }) });
+      const st = await (await fetch("/api/status")).json();
+      document.getElementById("verLine").textContent = "You have version " + st.version + ".";
+    })();
+  </script>
   <script>
     const $ = (s) => document.querySelector(s);
     function addSnip(k = "", v = "") {

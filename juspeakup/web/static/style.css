@@ -805,3 +805,12 @@ body.page-home #askForm, body.page-home .sidebar .search { display: none; }
 .hl-item.plain span { flex: 1; }
 .sel-bar, .sel-bar .mini, .sel-bar b { white-space: nowrap; }
 .sel-bar { gap: 6px; padding: 6px 8px; }
+
+/* one typeface: the greeting's display font everywhere; numbers stay mono but lighter */
+body, button, input, textarea, select { font-family: var(--font-display, var(--font)); }
+.home h2, .home-date, .hl-item small, .bar-col span, .latest-card small, .hcard h2 small, .tour-step,
+.rule small.count, .bar-col em, .meta, .when, .tag, kbd { font-family: var(--font-display, var(--font)); }
+.stat b, .tile b, .timer, #timer, .dur, time, .num { font-family: var(--mono); font-weight: 300; }
+.list .list-head, .listcol-head .hint, .chip-head, .segments .ts, .when { font-family: var(--font-display, var(--font)); }
+.rec-time, .listcol-head .hint, .when, .segments .ts, .hl-item small { font-variant-numeric: tabular-nums; }
+.rec-time, .stat b { font-family: var(--mono); font-weight: 300; }

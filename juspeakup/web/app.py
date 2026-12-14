@@ -674,6 +674,13 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         finally:
             voice_state["busy"] = False
 
+    @app.get("/api/optional")
+    def optional_info():
+        """What each optional download is, how big, and whether this computer can run it."""
+        from juspeakup import optional
+
+        return optional.info()
+
     @app.get("/api/voice")
     def voice_status():
         from juspeakup.ai import voice as v

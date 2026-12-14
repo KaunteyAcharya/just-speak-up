@@ -88,13 +88,12 @@ async function openVoiceSetup() {
   const s = await voiceStatus();
   if (s?.ready) return;
   document.querySelector(".voice-setup")?.remove();
+  if (!(await window.askConsent("voice"))) { setSpeaks(false); return; }
   const box = document.createElement("div");
   box.className = "notice voice-setup";
-  box.innerHTML = `<span>Give Ju a voice? It's a one-time ${s?.size_mb || 360} MB download, then it works offline.</span>
-    <button class="btn primary" id="getVoice">Download voice</button><button class="btn" id="noVoice">Not now</button>`;
+  box.innerHTML = `<button id="getVoice" hidden></button>`;
   document.body.append(box);
-  box.querySelector("#noVoice").onclick = () => { box.remove(); setSpeaks(false); };
-  box.querySelector("#getVoice").onclick = async () => {
+  const start = async () => {
     await api("/api/voice/setup", { method: "POST" });
     box.innerHTML = `<span class="vs-text">Downloading Ju's voice…</span><div class="progress"><div></div></div>`;
     const poll = setInterval(async () => {
@@ -114,6 +113,7 @@ async function openVoiceSetup() {
       }
     }, 800);
   };
+  start();
 }
 
 function setSpeaks(on) {

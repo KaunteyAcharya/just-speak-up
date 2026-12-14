@@ -504,3 +504,20 @@ a { color: var(--accent); }
   background: var(--card-solid); border: 1px solid var(--line); padding: 12px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.12); }
 .voice-setup .progress { flex-basis: 100%; }
 @keyframes pulse { 50% { opacity: .75; } }
+
+/* Consent box before any download */
+.panel.consent { width: min(580px, 94vw); max-width: 580px; }
+.consent .facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 14px 0; font-size: .92rem; }
+.consent .facts dt { color: var(--muted); }
+.consent .facts dd { margin: 0; }
+.consent .fit-good b { color: var(--mint); }
+.consent .fit-slow b { color: #d97706; }
+.consent .fit-bad { color: var(--rec); }
+.consent .private { background: color-mix(in srgb, var(--mint) 10%, transparent); border-radius: 10px; padding: 10px 12px; font-size: .9rem; }
+.consent-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* Topics screen */
+.topics-view { padding: 6px 4px; }
+.topics-view .chip-row { margin: 0 0 18px; }
+.topics-view .chip-head { display: block; margin-bottom: 8px; }
+.topics-btn { width: 100%; justify-content: space-between; display: flex; align-items: center; }

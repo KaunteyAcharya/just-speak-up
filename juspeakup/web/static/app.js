@@ -167,8 +167,8 @@ function tagBadge(t) {
   return `<span class="${cls}">${esc(tagLabel(t))}</span>`;
 }
 
+// The sidebar shows only the active filter (with Clear) and a button to the Topics screen.
 async function loadTags() {
-  const tags = await api("/api/tags");
   const box = $("#tagFilter");
   box.innerHTML = "";
   if (state.tag || state.q) {  // one click back to everything
@@ -179,23 +179,40 @@ async function loadTags() {
     c.onclick = () => { state.tag = null; state.q = ""; $("#q").value = ""; loadTags(); loadList(); };
     box.append(c);
   }
+  const t = document.createElement("button");
+  t.className = "btn topics-btn";
+  t.innerHTML = `<span>🗂 Topics and groups</span><span class="hint">→</span>`;
+  t.title = "Browse what your recordings are about";
+  t.onclick = openTopics;
+  box.append(t);
+}
+
+async function openTopics() {
+  const tags = await api("/api/tags");
+  const view = $("#detail");
+  document.body.classList.add("show-detail");
+  view.innerHTML = `<div class="topics-view">
+      <div class="chat-head"><button class="back icon-btn" aria-label="Back">←</button><h3>Topics and groups</h3></div>
+      <p class="hint">Pick one to see only those recordings. To find something specific, just type in the search box.</p>
+      <div id="topicGroups"></div></div>`;
+  $(".back", view).onclick = () => document.body.classList.remove("show-detail");
+  const box = $("#topicGroups", view);
   const groups = [
     ["Projects", tags.filter((x) => x.tag.startsWith(PROJECT)), "project"],
     ["Collections", tags.filter((x) => x.tag.startsWith(COLL)), "collection"],
-    ["Topics", tags.filter((x) => x.tag.startsWith(TOPIC)), "topic"],
+    ["Topics", tags.filter((x) => x.tag.startsWith(TOPIC)).sort((a, b) => b.count - a.count), "topic"],
     ["Tags", tags.filter((x) => !x.tag.startsWith(PROJECT) && !x.tag.startsWith(COLL) && !x.tag.startsWith("topic") && x.tag !== PIN), ""],
   ];
   for (const [name, items, kind] of groups) {
     if (!items.length && kind !== "topic") continue;
     const row = document.createElement("div");
     row.className = "chip-row";
-    row.innerHTML = `<span class="chip-head">${name}</span>`;
-    for (const { tag, count } of items.slice(0, kind === "topic" ? 24 : 40)) {
+    row.innerHTML = `<span class="chip-head">${name} <span class="hint">${items.length || ""}</span></span>`;
+    for (const { tag, count } of items) {
       const b = document.createElement("button");
       b.className = `chip ${kind}` + (state.tag === tag ? " on" : "");
       b.innerHTML = `${esc(tagLabel(tag))} <small>${count}</small>`;
-      b.setAttribute("aria-pressed", state.tag === tag ? "true" : "false");
-      b.onclick = () => { state.tag = state.tag === tag ? null : tag; loadTags(); loadList(); };
+      b.onclick = () => { state.tag = state.tag === tag ? null : tag; loadTags(); loadList(); openTopics(); };
       if (kind === "collection") {
         b.ondragover = (e) => { if (dragId) { e.preventDefault(); b.classList.add("drop-ok"); } };
         b.ondragleave = () => b.classList.remove("drop-ok");
@@ -209,13 +226,13 @@ async function loadTags() {
     if (kind === "topic") {
       const f = document.createElement("button");
       f.className = "chip ghost";
-      f.textContent = items.length ? "↻ find more" : "Find topics with AI";
+      f.textContent = items.length ? "↻ Find more topics with AI" : "Find topics with AI";
       f.title = "Let the local AI read recordings that have no topics yet";
       f.onclick = async () => {
+        if (window.needAI && !(await window.needAI())) return;
         try {
           const r = await api("/api/topics/backfill", { method: "POST" });
           toast(r.queued ? `Ju is reading ${r.queued} recording${r.queued > 1 ? "s" : ""}… topics appear as they're done` : "Everything already has topics");
-          if (r.queued) { let n = 0; const t = setInterval(() => { loadTags(); if (++n > 20) clearInterval(t); }, 6000); }
         } catch (e) { toast(e.message); }
       };
       row.append(f);
@@ -307,6 +324,7 @@ async function openEntry(id, seekTo = null) {
   const sumBox = $(".summary", view), sumBtn = $(".summarize", view);
   if (e.summary) { sumBox.innerHTML = md(e.summary); sumBox.hidden = false; sumBtn.textContent = "✨ Re-summarize"; }
   sumBtn.onclick = async () => {
+    if (window.needAI && !(await window.needAI())) return;
     sumBtn.disabled = true; sumBtn.textContent = "Summarizing…";
     try {
       const u = await api(`/api/entries/${encodeURIComponent(e.id)}/summarize`, { method: "POST" });
@@ -436,6 +454,7 @@ function renderChat() {
 async function askJu(question) {
   question = question.trim();
   if (!question || chat.turns.some((t) => !t.a && !t.err)) return;
+  if (window.needAI && !(await window.needAI())) return;
   const history = chat.turns.filter((t) => t.a).flatMap((t) => [
     { role: "user", content: t.q }, { role: "assistant", content: t.a.answer }]);
   window.juTalk?.stop();

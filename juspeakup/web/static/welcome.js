@@ -85,6 +85,52 @@ async function checkUpdate() {
   });
 }
 
+// ---------------- ask before any download ----------------
+// Nothing optional is downloaded until the person has seen what it is and said yes.
+const FIT = { good: ["✓", "fit-good"], slow: ["!", "fit-slow"], too_heavy: ["✕", "fit-bad"], no_space: ["✕", "fit-bad"] };
+const gb = (mb) => (mb >= 1000 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB");
+
+function askConsent(feature) {
+  return new Promise(async (resolve) => {
+    let info;
+    try { info = await getJSON("/api/optional"); } catch { resolve(false); return; }
+    const f = info.features[feature];
+    const [mark, cls] = FIT[f.fit.verdict] || FIT.good;
+    const blocked = f.fit.verdict === "no_space";
+    const o = openOverlay(`<div class="panel consent" role="dialog" aria-label="${esc(f.title)}">
+      <h3><span>Turn on ${esc(f.title)}?</span><button class="icon-btn" data-close aria-label="Close">✕</button></h3>
+      <p>${esc(f.what)} This needs a one-time download.</p>
+      <dl class="facts">
+        <dt>Model${f.models.length > 1 ? "s" : ""}</dt><dd>${f.models.map((m) => `${esc(m.name)} <span class="hint">(${esc(m.license)}, ${esc(m.by)})</span>`).join("<br>")}</dd>
+        <dt>Download</dt><dd>${gb(f.download_mb)}, once, from ${esc(f.from)}</dd>
+        <dt>Memory while in use</dt><dd>about ${f.ram_gb} GB${f.gpu ? "; uses a graphics card if there is one" : ""}</dd>
+        <dt>Your computer</dt><dd class="${cls}"><b>${mark}</b> ${esc(f.fit.why)}</dd>
+      </dl>
+      <p class="private">🔒 It runs only on this computer. Nothing you say or record ever leaves it.</p>
+      ${f.needs_app ? `<p class="hint">This uses ${esc(f.needs_app)}, a free app. You'll get a link to install it if it's not there yet.</p>` : ""}
+      <div class="consent-actions">
+        <button class="btn" data-no>Not now</button>
+        <button class="btn primary" data-yes ${blocked ? "disabled" : ""}>${f.fit.verdict === "too_heavy" ? "Download anyway" : "Download " + gb(f.download_mb)}</button>
+      </div>
+    </div>`, true);
+    let answered = false;
+    const done = (v) => { if (answered) return; answered = true; closeOverlay(); resolve(v); };
+    $("[data-yes]", o).onclick = () => done(true);
+    $("[data-no]", o).onclick = () => done(false);
+    $("[data-close]", o).addEventListener("click", () => done(false));
+    new MutationObserver((_, obs) => { if (!document.body.contains(o)) { obs.disconnect(); done(false); } }).observe(document.body, { childList: true });
+  });
+}
+window.askConsent = askConsent;
+
+// AI features call this first: true if the AI is ready, otherwise it offers to set it up.
+async function needAI() {
+  try { if ((await getJSON("/api/ai/setup")).ok) return true; } catch { /* treat as not ready */ }
+  openAISetup();
+  return false;
+}
+window.needAI = needAI;
+
 // ---------------- one-click AI setup ----------------
 async function checkAI() {
   let s;
@@ -100,6 +146,9 @@ async function checkAI() {
 }
 
 async function openAISetup() {
+  let first;
+  try { first = await getJSON("/api/ai/setup"); } catch { first = { ok: false, missing: ["x"] }; }
+  if (!first.ok && !Object.keys(first.pulls || {}).length && !(await askConsent("ai"))) return;
   const o = openOverlay(`<div class="panel" role="dialog" aria-label="Turn on AI">
     <h3><span style="display:flex;gap:10px;align-items:center"><span data-ju></span>Give Ju a brain</span><button class="icon-btn" data-close aria-label="Close">✕</button></h3>
     <p class="hint">Summaries, topics and "ask your recordings" use a free AI that runs on this computer (Ollama). Nothing is sent anywhere.</p>
@@ -133,6 +182,7 @@ async function openAISetup() {
         body.dataset.started = "1";
         try { await getJSON("/api/ai/setup", { method: "POST" }); } catch (e) { body.innerHTML = `<p class="hint">${e.message}</p>`; }
       };
+      if (!body.dataset.autostarted) { body.dataset.autostarted = "1"; $("#aiPull", body).click(); }  // they already said yes
       await sleep(1500);
       continue;
     }

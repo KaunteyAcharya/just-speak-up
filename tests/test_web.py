@@ -270,3 +270,16 @@ def test_voice_endpoints_before_download(client, monkeypatch):
     assert s["ready"] is False and s["size_mb"] > 0 and any(x["id"] == "heart" for x in s["voices"])
     assert client.post("/api/speak", json={"text": "hi"}).status_code == 409
     assert client.post("/api/speak/split", json={"text": "One. Two."}).json() == {"sentences": ["One.", "Two."]}
+
+
+def test_optional_downloads_explain_themselves(client):
+    from juspeakup import optional
+
+    big = {"ram_gb": 32, "free_disk_gb": 200, "gpu": True}
+    assert optional.fit("ai", big)["verdict"] == "good"
+    assert optional.fit("ai", {"ram_gb": 8, "free_disk_gb": 200, "gpu": False})["verdict"] == "slow"
+    assert optional.fit("ai", {"ram_gb": 4, "free_disk_gb": 200, "gpu": False})["verdict"] == "too_heavy"
+    assert optional.fit("voice", {"ram_gb": 8, "free_disk_gb": 0.1, "gpu": False})["verdict"] == "no_space"
+    info = client.get("/api/optional").json()
+    for f in info["features"].values():
+        assert f["download_mb"] > 0 and f["models"] and all(m["license"] for m in f["models"]) and f["fit"]["why"]

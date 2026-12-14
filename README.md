@@ -127,10 +127,12 @@ Each file name includes this device's id, so two devices never write the same fi
 juspeakup serve        # opens http://localhost:8765 (or the next free port)
 ```
 
-* A record button with a live level meter (or press Space).
-* Drag-and-drop upload for voice memos, mp3, m4a, wav or video.
-* A searchable history with tag filters.
-* A transcript view: click any timestamp to play from there, edit lines in place (timestamps are kept), set a title and tags, copy, download or delete.
+* **Home:** ask Ju anything, today's numbers (minutes spoken, words, voice typing, questions asked, streak), this week at a glance, what you talk about, and, with AI on, the to-dos and dates Ju heard.
+* **Recordings:** a record button with a live level meter (or press Space), drag-and-drop upload for voice memos, mp3, m4a, wav or video, and a searchable history with tags, pins, topics and collections.
+* **Topic pages:** type or click a topic or project and Ju pulls every recording about it, even ones that say it in other words, into one list. Untick strays, then summarize it all (where it stands, decisions, open to-dos, how it developed) or save it as one Markdown file.
+* **A transcript view:** read it as plain text, click a line to play from there, edit, set a title and tags, summarize, copy or download.
+* **Clean up:** select many recordings and delete them (with Undo) or remove just their audio and keep the text, or use one-click rules like "remove audio older than a month". Audio is about 180 KB per minute; text about 2 KB per recording. Pinned recordings are never touched.
+* **Make Ju yours:** six Ju personalities (colours), five fonts, light or dark, About you (what Ju should know about you), Ju's voice and speaking speed, and a short tour on first run.
 
 It listens only on this computer unless you pass `--lan`.
 
@@ -273,8 +275,9 @@ Models considered and left out:
 5. ✅ Installers, standalone binaries, CI
 6. ✅ Push-to-talk dictation (hotkey + bubble, phone bubble), local AI summaries, ask-your-recordings with citations
 7. ✅ Talk to Ju: ask out loud, Ju answers in its own voice (Kokoro, local)
-8. Next: automatic language detection (switch to Whisper for Hindi and other languages)
-9. Later: native Android keyboard/bubble for system-wide phone dictation, optional denoising (kept only if it lowers WER)
+8. ✅ Home page, topic pages with one summary across many recordings, clean up with Undo, personalities and fonts, faster spoken answers (streaming), snippets inside sentences
+9. Next: record meetings (your mic plus the computer's sound, then summarize); automatic language detection (switch to Whisper for Hindi and other languages)
+10. Later: native Android keyboard/bubble for system-wide phone dictation, optional denoising (kept only if it lowers WER)
 
 ## Third-party notices
 

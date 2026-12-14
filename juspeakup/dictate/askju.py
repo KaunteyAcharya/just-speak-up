@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import io
 import json
+import queue
 import re
 import threading
 import urllib.error
@@ -33,6 +34,35 @@ def question_from(text: str) -> str | None:
     return q[0].upper() + q[1:]
 
 
+def _clean(text: str) -> str:
+    return re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", text).strip()
+
+
+_END = re.compile(r"(?<=[.!?])[\"')\]]*\s+(?=[A-Z0-9\"'(])")
+
+
+_CLAUSE = re.compile(r",\s+(?=[^\d\s])")  # not "January 27, 2027"
+
+
+def split_ready(buf: str, min_len: int = 25, first: bool = False) -> tuple[list[str], str]:
+    """Split off the sentences in `buf` that are complete; return them and what is left.
+
+    With first=True a long opening phrase is let go at its first comma, so Ju can start
+    talking sooner (a short piece is voiced much faster than a whole sentence).
+    """
+    if first and not _END.search(buf):
+        m = _CLAUSE.search(buf, 20)
+        if m and m.start() <= 90:
+            return [_clean(buf[:m.start() + 1])], buf[m.end():]
+    out, start = [], 0
+    for m in _END.finditer(buf):
+        piece = buf[start:m.start()]
+        if len(piece.strip()) >= min_len:
+            out.append(_clean(piece))
+            start = m.end()
+    return [x for x in out if x], buf[start:]
+
+
 class Asker:
     """Asks the JuSpeakUp server and plays the spoken answer through the speakers."""
 
@@ -54,18 +84,85 @@ class Asker:
         self._stop.set()
 
     def ask(self, question: str, set_state) -> str:
-        """Answer `question` out loud. `set_state(state, message)` updates the bubble."""
+        """Answer `question` out loud. `set_state(state, message)` updates the bubble.
+
+        The answer streams in; each sentence is voiced as soon as it is complete and
+        played while the next ones are still being written and voiced.
+        """
         self._stop.clear()
         set_state("working", "Thinking...")
+        sentences: queue.Queue = queue.Queue()
+        wavs: queue.Queue = queue.Queue()
+        said: list[str] = []
+        problem: list[str] = []
+
+        def read_answer():
+            buf, started = "", False
+            try:
+                for d in self._stream(question):
+                    if self._stop.is_set():
+                        break
+                    if d.get("error"):
+                        problem.append(f"Sorry, I can't answer right now. {d['error']}")
+                        break
+                    if "t" in d:
+                        buf += d["t"]
+                        done, buf = split_ready(buf, first=not said and sentences.empty() and not started)
+                        started = started or bool(done)
+                        for x in done:
+                            sentences.put(x)
+                rest = _clean(buf)
+                if rest:
+                    sentences.put(rest)
+            except urllib.error.HTTPError as e:
+                msg = json.loads(e.read() or b"{}").get("detail") or str(e)
+                problem.append(f"Sorry, I can't answer right now. {msg}")
+            except OSError:
+                problem.append("Open JuSpeakUp first, then ask me again.")
+            finally:
+                sentences.put(None)
+
+        def voice_them():
+            try:
+                while (x := sentences.get()) is not None:
+                    said.append(x)
+                    self.answer = " ".join(said)
+                    wavs.put(None if self._stop.is_set() else self._fetch(x))
+            except urllib.error.HTTPError as e:
+                problem.append("Turn on Ju's voice in JuSpeakUp → Ask Ju" if e.code == 409 else str(e))
+            except OSError as e:
+                problem.append(str(e))
+            finally:
+                wavs.put(StopIteration)
+
+        threading.Thread(target=read_answer, daemon=True).start()
+        threading.Thread(target=voice_them, daemon=True).start()
         try:
-            a = self._post("/api/ask", {"question": question})
-        except urllib.error.HTTPError as e:
-            msg = json.loads(e.read() or b"{}").get("detail") or str(e)
-            return self._say_only(f"Sorry, I can't answer right now. {msg}", set_state)
-        except OSError:
-            return self._say_only("", set_state, "Open JuSpeakUp first, then ask me again.")
-        text = a.get("answer", "").strip() or "I couldn't find anything about that in your recordings."
-        return self._say_only(text, set_state)
+            first = True
+            while (wav := wavs.get()) is not StopIteration:
+                if first:
+                    set_state("speaking", self.answer[:60])
+                    first = False
+                if not self._stop.is_set():
+                    self._play(wav)
+        finally:
+            self.level = 0.0
+        if not said:
+            msg = problem[0] if problem else "I couldn't find anything about that in your recordings."
+            if problem and problem[0].startswith("Open JuSpeakUp"):
+                self.answer = msg
+                return msg
+            return self._say_only(msg, set_state)
+        return problem[0] if problem else self.answer[:60]
+
+    def _stream(self, question: str):
+        """The server's answer as it is written: dicts with "t" (text), then "done"."""
+        req = urllib.request.Request(self.base + "/api/ask/stream?spoken=true",
+                                     data=json.dumps({"question": question}).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=180) as r:
+            for line in r:
+                yield json.loads(line)
 
     def _say_only(self, text: str, set_state, fallback_msg: str = "") -> str:
         clean = re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", text).strip()

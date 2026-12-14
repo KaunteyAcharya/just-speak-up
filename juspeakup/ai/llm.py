@@ -19,6 +19,9 @@ import numpy as np
 _THINK = re.compile(r"<think>.*?</think>\s*", re.S)
 
 
+KEEP_ALIVE = "30m"  # keep the models loaded between questions; idle models don't use the CPU
+
+
 class LLMError(RuntimeError):
     """The language model server is missing, unreachable or returned an error."""
 
@@ -90,7 +93,7 @@ class LLM:
                     "messages": messages,
                     "stream": False,
                     "think": False,
-                    "keep_alive": "10m",
+                    "keep_alive": KEEP_ALIVE,
                     "options": {"temperature": temperature, "num_predict": max_tokens, "num_ctx": self.num_ctx},
                 },
             )
@@ -105,6 +108,32 @@ class LLM:
         if "</think>" in text:  # reasoning whose opening tag was in the prompt template
             text = text.rsplit("</think>", 1)[1]
         return text.strip()
+
+    def chat_stream(self, messages: list[dict], *, max_tokens: int = 1024, temperature: float = 0.2):
+        """Yield the reply in pieces as it is written, so speaking can start early."""
+        if self.provider != "ollama":
+            yield self.chat(messages, max_tokens=max_tokens, temperature=temperature)
+            return
+        import json as _json
+        import urllib.request
+
+        body = {"model": self.model, "messages": messages, "stream": True, "think": False, "keep_alive": KEEP_ALIVE,
+                "options": {"temperature": temperature, "num_predict": max_tokens, "num_ctx": self.num_ctx}}
+        req = urllib.request.Request(self.url + "/api/chat", data=_json.dumps(body).encode(),
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                for line in r:
+                    d = _json.loads(line)
+                    if d.get("error"):
+                        raise LLMError(d["error"])
+                    piece = d.get("message", {}).get("content", "")
+                    if piece:
+                        yield piece
+                    if d.get("done"):
+                        return
+        except OSError as e:
+            raise LLMError(f"Can't reach Ollama: {e}") from e
 
     def ask(self, system: str, user: str, **kw) -> str:
         return self.chat([{"role": "system", "content": system}, {"role": "user", "content": user}], **kw)
@@ -122,7 +151,7 @@ class LLM:
         if "nomic" in self.embed_model:
             texts = [prefix + t for t in texts]
         if self.provider == "ollama":
-            d = self._post("/api/embed", {"model": self.embed_model, "input": texts, "keep_alive": "10m"})
+            d = self._post("/api/embed", {"model": self.embed_model, "input": texts, "keep_alive": KEEP_ALIVE})
             vecs = d["embeddings"]
         else:
             d = self._post("/v1/embeddings", {"model": self.embed_model, "input": texts})

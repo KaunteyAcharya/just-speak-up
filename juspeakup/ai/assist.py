@@ -157,6 +157,48 @@ def answer(
     ``history`` is the chat so far ([{role: user|assistant, content}]), so
     follow-up questions work.
     """
+    prep = _prepare(question, sem, llm, k=k, tags=tags, now=now, history=history, name=name, about=about)
+    if isinstance(prep, Answer):
+        return prep
+    messages, passages = prep
+    return _finish(llm.chat(messages, max_tokens=700), passages)
+
+
+SPOKEN = ("\n\nThis answer will be spoken out loud: reply in at most three short sentences, plain words, "
+          "no lists or headings. Still put the [n] numbers after facts.")
+
+
+def answer_stream(question: str, sem, llm, **kw):
+    """Like answer(), but yields the text in pieces as the model writes it, then the full Answer.
+
+    Yields ("text", piece) any number of times, then ("done", Answer). With spoken=True the
+    reply is kept short, for Ju to say out loud.
+    """
+    spoken = kw.pop("spoken", False)
+    if spoken:
+        kw.setdefault("k", 5)  # fewer excerpts: a short spoken answer needs less, and starts sooner
+    prep = _prepare(question, sem, llm, **kw)
+    if isinstance(prep, Answer):
+        yield ("text", prep.text)
+        yield ("done", prep)
+        return
+    messages, passages = prep
+    if spoken:
+        messages[0] = {"role": "system", "content": messages[0]["content"] + SPOKEN}
+    parts = []
+    for piece in llm.chat_stream(messages, max_tokens=220 if spoken else 700):
+        parts.append(piece)
+        yield ("text", piece)
+    yield ("done", _finish("".join(parts).strip(), passages))
+
+
+def _finish(text: str, passages) -> Answer:
+    cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(passages)})
+    return Answer(text, passages, cited)
+
+
+def _prepare(question, sem, llm, *, k=8, tags=None, now=None, history=None, name="", about=""):
+    """Everything before the model writes: an early Answer, or (messages, passages)."""
     history = [m for m in (history or []) if m.get("role") in ("user", "assistant") and m.get("content")]
     if is_small_talk(question) or name_from(question):
         return Answer(chat_reply(question, llm, name=name, about=about, now=now, history=history))
@@ -178,9 +220,7 @@ def answer(
     for m in history[-6:]:
         messages.append({"role": m["role"], "content": m["content"][:1500]})
     messages.append({"role": "user", "content": f"Excerpts:\n\n{excerpts}\n\nQuestion: {question}"})
-    text = llm.chat(messages, max_tokens=700)
-    cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(passages)})
-    return Answer(text, passages, cited)
+    return messages, passages
 
 
 # ---------- small talk ----------

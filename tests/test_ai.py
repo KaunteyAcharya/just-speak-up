@@ -358,13 +358,15 @@ def test_asker_plays_the_answer(monkeypatch):
 
     def post(path, body, timeout=120):
         calls.append(path)
-        if path == "/api/ask":
-            return {"answer": "The launch is on January 27 [1]. Arjun books it."}
-        if path == "/api/speak/split":
-            return {"sentences": ["The launch is on January 27.", "Arjun books it."]}
         return to_wav(np.zeros(2400, np.float32), 24000)
 
+    def stream(q):  # the answer arrives in small pieces, as the model writes it
+        for piece in ["The launch is on ", "January 27 [1]. Arjun", " books it."]:
+            yield {"t": piece}
+        yield {"done": True}
+
     monkeypatch.setattr(a, "_post", post)
+    monkeypatch.setattr(a, "_stream", stream)
     monkeypatch.setattr(a, "_play", played.append)
     a.ask("When is the launch?", lambda s, m="": states.append(s))
     assert calls.count("/api/speak") == 2 and len(played) == 2
@@ -429,3 +431,26 @@ def test_ju_replies_are_short_and_plain():
 
     t = tidy_reply("Sure! Why did the computer go to *therapy*? Deep issues. Another one? Want more? 😄")
     assert t == "Sure! Why did the computer go to therapy? Deep issues."
+
+
+def test_answer_streams_and_keeps_spoken_answers_short():
+    from juspeakup.ai.assist import answer_stream
+
+    class Sem:
+        def search(self, q, **kw):
+            from datetime import datetime
+
+            from juspeakup.ai.semantic import Passage
+            return [Passage("e1", datetime(2026, 12, 10), 0.0, 5.0, "We moved the launch to January 27.", "Sync", [])]
+
+    class LLM:
+        def chat_stream(self, messages, max_tokens=0, **kw):
+            self.system, self.max = messages[0]["content"], max_tokens
+            yield from ["The launch ", "is January 27 [1]."]
+
+    llm = LLM()
+    out = list(answer_stream("When is the launch?", Sem(), llm, spoken=True))
+    assert [v for k, v in out if k == "text"] == ["The launch ", "is January 27 [1]."]
+    kind, a = out[-1]
+    assert kind == "done" and a.cited == [1] and a.text == "The launch is January 27 [1]."
+    assert "spoken out loud" in llm.system and llm.max <= 250

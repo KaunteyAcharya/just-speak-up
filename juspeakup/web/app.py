@@ -8,6 +8,7 @@ phone browsers allow the microphone).
 from __future__ import annotations
 
 import hmac
+import json
 import subprocess
 import sys
 import tempfile
@@ -653,6 +654,43 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
                            history=[t.model_dump() for t in body.history], name=cfg.user_name, about=about)
         except LLMError as e:
             raise _ai_error(e) from e
+        return _answer_json(a)
+
+    @app.post("/api/ask/stream")
+    def ask_stream(body: AskBody, spoken: bool = False):
+        """The answer as it is written (one JSON object per line), so Ju can start speaking early."""
+        from fastapi.responses import StreamingResponse
+
+        from juspeakup.ai.assist import answer_stream, name_from
+        from juspeakup.ai.llm import LLMError
+        from juspeakup.ai.semantic import SemanticIndex
+
+        if not body.question.strip():
+            raise HTTPException(400, "Empty question")
+        n = len(vault.json_files())
+        about = (f"The user has {n} recording{'s' if n != 1 else ''} saved. "
+                 f"You're sitting at the edge of their screen; they hold {cfg.dictate_hotkey} to talk to you.")
+        heard = name_from(body.question)
+        if heard and heard != cfg.user_name:
+            from juspeakup.config import set_config_value
+
+            cfg.user_name = heard
+            set_config_value("user_name", heard)
+
+        def gen():
+            try:
+                with ai_lock:
+                    sem = SemanticIndex(index(), llm)
+                    for kind, val in answer_stream(body.question, sem, llm, tags=body.tags, spoken=spoken,
+                                                   history=[t.model_dump() for t in body.history],
+                                                   name=cfg.user_name, about=about):
+                        yield json.dumps({"t": val} if kind == "text" else {"done": True, **_answer_json(val)}) + "\n"
+            except LLMError as e:
+                yield json.dumps({"error": str(e)}) + "\n"
+
+        return StreamingResponse(gen(), media_type="application/x-ndjson")
+
+    def _answer_json(a):
         return {
             "answer": a.text,
             "cited": a.cited,

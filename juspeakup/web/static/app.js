@@ -216,8 +216,11 @@ async function openTopics() {
   document.body.classList.add("show-detail");
   view.innerHTML = `<div class="topics-view">
       <div class="chat-head"><button class="back icon-btn" aria-label="Back">${ic("arrow-left")}</button><h3>Topics and groups</h3></div>
-      <p class="hint">Pick one to see only those recordings. To find something specific, just type in the search box.</p>
+      <form class="topic-find"><input type="search" placeholder="Any topic or project, e.g. portfolio website" aria-label="Topic to pull together">
+        <button class="btn primary">Pull together</button></form>
+      <p class="hint">Pick one to pull every recording about it into one place, then summarize it or save it as one file.</p>
       <div id="topicGroups"></div></div>`;
+  $(".topic-find", view).onsubmit = (e) => { e.preventDefault(); openTopicPage($("input", e.target).value); };
   $(".back", view).onclick = () => document.body.classList.remove("show-detail");
   const box = $("#topicGroups", view);
   const groups = [
@@ -235,7 +238,9 @@ async function openTopics() {
       const b = document.createElement("button");
       b.className = `chip ${kind}` + (state.tag === tag ? " on" : "");
       b.innerHTML = `${esc(tagLabel(tag))} <small>${count}</small>`;
-      b.onclick = () => { state.tag = state.tag === tag ? null : tag; loadTags(); loadList(); openTopics(); };
+      b.onclick = () => (kind === "topic" || kind === "project" || kind === "collection")
+        ? openTopicPage(tagLabel(tag))
+        : (state.tag = state.tag === tag ? null : tag, loadTags(), loadList(), openTopics());
       if (kind === "collection") {
         b.ondragover = (e) => { if (dragId) { e.preventDefault(); b.classList.add("drop-ok"); } };
         b.ondragleave = () => b.classList.remove("drop-ok");

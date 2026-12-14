@@ -475,3 +475,13 @@ def test_double_click_switches_mode_without_listening():
     for f in scheduled:
         f()
     assert d.mode == "talk" and toggled == []
+
+
+def test_topic_summary_drops_copied_placeholder():
+    from juspeakup.ai.assist import summarize_topic
+
+    class L:
+        def ask(self, *a, **k):
+            return "<2-4 sentences: what x is>\n\nX is a site.\n\n**Key points**\n- a"
+
+    assert summarize_topic("x", [{"created": "2026-12-01T10:00:00", "text": "x talk"}], L()).startswith("X is a site.")

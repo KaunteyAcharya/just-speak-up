@@ -87,7 +87,7 @@ async function renderHome() {
     </div>
     <div class="hcard"><h2>You talk about</h2>
       ${d.people.length || d.topics.length ? `<div class="home-chips tight">${[...d.topics, ...d.people].slice(0, 10).map((x) =>
-        `<button class="chip-q" data-search="${H(x)}">${H(x)}</button>`).join("")}</div>` : `<p class="hint">Topics and people you mention show up here.</p>`}
+        `<button class="chip-q" data-topic="${H(x)}">${H(x)}</button>`).join("")}</div>` : `<p class="hint">Topics and people you mention show up here.</p>`}
     </div>
     <div class="hcard"><h2>About you <small id="aboutSaved"></small></h2>
       <textarea id="aboutMe" rows="4" maxlength="1500" placeholder="Tell Ju about yourself: age, work, likes, dislikes, how you like answers… Stays on this computer.">${H(me.about_me || "")}</textarea>
@@ -109,6 +109,7 @@ async function renderHome() {
   $("#homeAsk", box).onsubmit = (e) => { e.preventDefault(); askFromHome($("#homeQ", box).value); };
   box.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => askFromHome(b.dataset.q)));
   box.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => openEntry(b.dataset.open)));
+  box.querySelectorAll("[data-topic]").forEach((b) => (b.onclick = () => openTopicPage(b.dataset.topic)));
   box.querySelectorAll("[data-search]").forEach((b) => (b.onclick = () => {
     setPage("recs"); $("#q").value = b.dataset.search; $("#q").dispatchEvent(new Event("input"));
   }));

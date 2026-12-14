@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -666,6 +667,59 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         except Exception:  # noqa: BLE001
             ai_ok = False
         return home_data(entries, ai_ok=ai_ok)
+
+    def _gather(q: str):
+        from juspeakup.collect import gather
+
+        sem = None
+        try:
+            if llm.status().get("ok"):
+                from juspeakup.ai.semantic import SemanticIndex
+
+                sem = SemanticIndex(index(), llm)
+        except Exception:  # noqa: BLE001 - keywords and tags still work without AI
+            sem = None
+        return gather(vault, index(), q, sem=sem), sem is not None
+
+    @app.get("/api/collect")
+    def collect(q: str):
+        """Every recording about one topic or project, oldest first, with why each matched."""
+        items, by_meaning = _gather(q)
+        return {"query": q, "items": items, "by_meaning": by_meaning,
+                "words": sum(len(x["text"].split()) for x in items),
+                "minutes": round(sum(x["duration"] for x in items) / 60, 1)}
+
+    @app.post("/api/collect/summarize")
+    def collect_summarize(body: dict):
+        from juspeakup.ai.assist import summarize_topic
+        from juspeakup.ai.llm import LLMError
+
+        q = str(body.get("q", "")).strip()
+        ids = set(body.get("ids") or [])
+        items = [x for x in _gather(q)[0] if not ids or x["id"] in ids]
+        if not items:
+            raise HTTPException(400, "Nothing to summarize")
+        try:
+            with ai_lock:
+                s = summarize_topic(q, items, llm)
+        except LLMError as e:
+            raise _ai_error(e) from e
+        return {"summary": s, "count": len(items)}
+
+    @app.post("/api/collect/export")
+    def collect_export(body: dict):
+        """One Markdown file with the summary and everything said, also kept in the vault's Topics folder."""
+        from juspeakup.collect import as_markdown
+
+        q = str(body.get("q", "")).strip()
+        ids = set(body.get("ids") or [])
+        items = [x for x in _gather(q)[0] if not ids or x["id"] in ids]
+        md = as_markdown(q, items, str(body.get("summary", "")))
+        folder = vault.root / "Topics"
+        folder.mkdir(exist_ok=True)
+        name = re.sub(r"[^\w\- ]+", "", q).strip()[:60] or "topic"
+        (folder / f"{name}.md").write_text(md, encoding="utf-8")
+        return {"markdown": md, "file": str(folder / f"{name}.md")}
 
     @app.get("/api/ai/status")
     def ai_status():

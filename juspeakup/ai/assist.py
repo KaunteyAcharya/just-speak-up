@@ -76,6 +76,61 @@ def summarize_entry(vault, entry_id: str, llm, progress=None) -> str:
     return s
 
 
+TOPIC_FORMAT = (
+    "These are separate recordings by the same person, in date order, that all touch on "
+    "\"{topic}\". They are scattered: each one may also talk about other things. Write one clean "
+    "summary of everything about \"{topic}\" only, ignoring unrelated parts. Use exactly this "
+    "Markdown layout, keeping the bold headings; drop a section only if it would be empty. "
+    "Start with two to four plain sentences on what {topic} is and where it stands now, then:\n\n"
+    "**Key points**\n- ...\n\n"
+    "**Decisions**\n- ...\n\n"
+    "**Open to-dos**\n- [ ] ...\n\n"
+    "**Ideas and questions**\n- ...\n\n"
+    "**How it developed**\n- <date>: ...\n\n"
+    "When later recordings change an earlier plan, say what changed. Only list decisions "
+    "that were clearly made. No preamble."
+)
+
+
+def _drop_placeholders(text: str) -> str:
+    return re.sub(r"^\s*<[^>\n]{3,120}>\s*\n+", "", text.strip())
+
+
+def summarize_topic(topic: str, items: list[dict], llm, progress=None) -> str:
+    """One summary of a topic from many scattered recordings (dated, oldest first)."""
+    from datetime import datetime as _dt
+
+    blocks = [f"[{_dt.fromisoformat(x['created']).strftime('%a %d %b %Y %H:%M')}]\n{x['text'].strip()}"
+              for x in items if x.get("text", "").strip()]
+    if not blocks:
+        return ""
+    fmt = TOPIC_FORMAT.format(topic=topic)
+    text = "\n\n".join(blocks)
+    parts, cur = [], []
+    for b in blocks:  # keep each recording whole inside one part
+        if cur and len(" ".join(cur + [b]).split()) > PART_WORDS:
+            parts.append("\n\n".join(cur))
+            cur = []
+        cur.append(b)
+    parts.append("\n\n".join(cur))
+    if len(parts) == 1:
+        return _drop_placeholders(llm.ask(SUMMARY_SYSTEM, f"{fmt}\n\nRecordings:\n---\n{text}", max_tokens=1100))
+    notes = []
+    for i, part in enumerate(parts, 1):
+        if progress:
+            progress(i, len(parts) + 1)
+        notes.append(llm.ask(SUMMARY_SYSTEM,
+                             f"These are dated recordings, part {i} of {len(parts)}. Write dense dated bullet notes of "
+                             f"everything said about \"{topic}\" only: facts, decisions, tasks, ideas, changes "
+                             f"of plan. Skip anything else. No preamble.\n\n---\n{part}",
+                             max_tokens=700))
+    if progress:
+        progress(len(parts) + 1, len(parts) + 1)
+    joined = "\n\n".join(f"Notes, part {i}:\n{n}" for i, n in enumerate(notes, 1))
+    return _drop_placeholders(llm.ask(
+        SUMMARY_SYSTEM, f"{fmt}\n\nThese are dated notes taken in order from the recordings.\n\n{joined}", max_tokens=1200))
+
+
 # ---------- ask ----------
 
 ASK_SYSTEM = (

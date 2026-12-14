@@ -360,3 +360,41 @@ def test_delete_can_be_undone_and_bulk_cleanup(client):
     assert client.get(f"/api/entries/{b}").status_code == 200  # text kept
     done = client.post("/api/entries/bulk", json={"rule": "today", "action": "delete"}).json()
     assert done["count"] == 2 and client.get("/api/storage").json()["entries"] == 1
+
+
+def test_topic_pulls_scattered_recordings_into_one(client):
+    import io
+    import wave
+
+    import numpy as np
+
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+        w.writeframes((np.sin(np.arange(16000) / 5) * 3000).astype("<i2").tobytes())
+    a = client.post("/api/transcribe", files={"file": ("a.wav", buf.getvalue(), "audio/wav")}).json()["id"]
+    b = client.post("/api/transcribe", files={"file": ("b.wav", buf.getvalue(), "audio/wav")}).json()["id"]
+    client.patch(f"/api/entries/{b}", json={"tags": ["project:Portfolio Site"]})
+    d = client.get("/api/collect", params={"q": "groceries"}).json()  # the fake transcript says it
+    assert {x["id"] for x in d["items"]} == {a, b} and "words" in d["items"][0]["why"]
+    d = client.get("/api/collect", params={"q": "portfolio site"}).json()
+    tagged = [x for x in d["items"] if "tag" in x["why"]]
+    assert [x["id"] for x in tagged] == [b]  # (the test's stand-in AI calls everything similar)
+    r = client.post("/api/collect/export", json={"q": "portfolio site", "summary": "It's a site."}).json()
+    assert r["markdown"].startswith("# portfolio site") and "## Summary" in r["markdown"] and "groceries" in r["markdown"]
+
+
+def test_topic_summary_reads_only_that_topic():
+    from juspeakup.ai.assist import summarize_topic
+
+    seen = []
+
+    class L:
+        def ask(self, system, prompt, max_tokens=0):
+            seen.append(prompt)
+            return "**Key points**\n- done"
+
+    items = [{"created": "2026-12-01T10:00:00", "text": "Portfolio needs a dark theme."},
+             {"created": "2026-12-03T10:00:00", "text": "Portfolio launch moved to Friday."}]
+    assert summarize_topic("portfolio", items, L()) == "**Key points**\n- done"
+    assert "Tue 01 Dec 2026" in seen[0] and '"portfolio"' in seen[0] and "moved to Friday" in seen[0]

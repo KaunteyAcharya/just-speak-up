@@ -653,3 +653,17 @@ input:focus, textarea:focus, select:focus { border-color: var(--p) !important; b
 .persona.swatch { width: auto; height: auto; border-radius: 8px; border-width: 1px; }
 .personas { grid-template-columns: repeat(2, 1fr); }
 .persona small { display: block; white-space: nowrap; }
+
+/* first-run tour */
+.tour-hole { position: fixed; z-index: 90; border-radius: 12px; pointer-events: none;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62), 0 0 0 2px var(--p); transition: all .25s ease; }
+.tour-hole.none { left: 50%; top: 50%; width: 0; height: 0; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62); }
+.tour { position: fixed; z-index: 91; width: 360px; background: var(--card-solid); color: var(--text);
+  border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: 0 20px 50px -20px rgba(0,0,0,.6); }
+.tour.center { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px; }
+.tour h3 { margin: 4px 0 6px; font-size: 1.1rem; }
+.tour p { margin: 0 0 14px; line-height: 1.5; color: var(--muted); }
+.tour p b { color: var(--text); }
+.tour-step { font-family: var(--mono); font-size: .75rem; color: var(--accent); }
+.tour-actions { display: flex; justify-content: space-between; gap: 8px; }
+.tour-actions span { display: flex; gap: 8px; }

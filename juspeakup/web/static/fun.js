@@ -72,9 +72,11 @@ const SHORTCUTS = [
 function openHelp() {
   openOverlay(`<div class="panel help" role="dialog" aria-label="Keyboard shortcuts">
     <h3><span style="display:flex;gap:10px;align-items:center"><span data-ju></span>Keyboard shortcuts</span><button class="icon-btn" data-close aria-label="Close">✕</button></h3>
+    <p><button class="btn" id="replayTour">Show the tour again</button></p>
     <p class="hint">These work only on this page, and never while you are typing in a box. To dictate anywhere on the computer, hold <kbd>Ctrl</kbd>+<kbd>Alt</kbd>.</p>
     <dl>${SHORTCUTS.map(([k, v]) => `<dt>${k.split(" / ").map((x) => `<kbd>${x}</kbd>`).join(" / ")}</dt><dd>${v}</dd>`).join("")}</dl>
   </div>`, true);
+  $("#replayTour")?.addEventListener("click", () => { closeOverlay(); window.startTour?.(0); });
 }
 
 function moveSelection(step) {

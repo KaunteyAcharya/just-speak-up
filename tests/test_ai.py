@@ -454,3 +454,24 @@ def test_answer_streams_and_keeps_spoken_answers_short():
     kind, a = out[-1]
     assert kind == "done" and a.cited == [1] and a.text == "The launch is January 27 [1]."
     assert "spoken out loud" in llm.system and llm.max <= 250
+
+
+def test_double_click_switches_mode_without_listening():
+    """Press, release, press (double), release: only the mode changes; Ju must not start listening."""
+    from types import SimpleNamespace
+
+    from juspeakup.dictate.bubble import Bubble
+
+    toggled, scheduled = [], []
+    d = SimpleNamespace(mode="type", asker=object(), toggle=lambda: toggled.append(1),
+                        set_mode=lambda m: setattr(d, "mode", m))
+    b = Bubble.__new__(Bubble)
+    b.d, b._moved, b._drag, b._click_job, b._after_double = d, False, None, None, False
+    b.root = SimpleNamespace(after=lambda ms, f: scheduled.append(f) or "job", after_cancel=lambda j: scheduled.clear())
+    b._show_tip = lambda: None
+    b._release(None)   # first click
+    b._double(None)    # second press: switch mode, cancel the pending click
+    b._release(None)   # second release: must NOT schedule a click
+    for f in scheduled:
+        f()
+    assert d.mode == "talk" and toggled == []

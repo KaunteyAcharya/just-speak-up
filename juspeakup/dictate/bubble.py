@@ -223,6 +223,7 @@ class Bubble:
         self.c.bind("<ButtonRelease-1>", self._release)
         self.c.bind("<Double-Button-1>", self._double)
         self._click_job = None
+        self._after_double = False  # the release that ends a double-click is not a click
         self.c.bind("<Button-3>", self._menu)
         self.c.bind("<Enter>", lambda e: self._show_tip())
         self.c.bind("<Leave>", lambda e: self._hide_tip())
@@ -247,7 +248,9 @@ class Bubble:
             self.root.geometry(f"+{x}+{y}")
 
     def _release(self, e) -> None:
-        if not self._moved and self._click_job is None:
+        if self._after_double:
+            self._after_double = False
+        elif not self._moved and self._click_job is None:
             # wait a moment: a second click makes it a double-click (switch mode) instead
             self._click_job = self.root.after(280, self._single)
         self._drag = None
@@ -257,6 +260,7 @@ class Bubble:
         self.d.toggle()
 
     def _double(self, e) -> None:
+        self._after_double = True
         if self._click_job is not None:
             self.root.after_cancel(self._click_job)
             self._click_job = None

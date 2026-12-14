@@ -603,4 +603,7 @@ function celebrate(before, after) {
 // ---------------- start ----------------
 $("#wave").innerHTML = "<span></span>".repeat(32);
 pollStatus();
-refresh();
+refresh().then(() => {  // deep link: /?open=<entry id>
+  const id = new URLSearchParams(location.search).get("open");
+  if (id) openEntry(id);
+});

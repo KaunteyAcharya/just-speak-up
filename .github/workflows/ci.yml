@@ -28,4 +28,19 @@ jobs:
       - name: Lint
         run: uv run ruff check juspeakup tests
       - name: Test (fake engines, no model downloads)
-        run: uv run pytest -q
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run pytest -q -rf --tb=short -p no:cacheprovider 2>&1 | tee pytest.log
+      - name: Show failures on the run page
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "### Test failures (${{ matrix.os }}, Python ${{ matrix.python }})"
+            echo '```'
+            grep -E "^(FAILED|ERROR)|Error|error:|Fatal|Segmentation|Abort" pytest.log | head -60
+            echo '...'
+            tail -40 pytest.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

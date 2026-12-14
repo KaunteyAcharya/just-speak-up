@@ -394,3 +394,101 @@ html.ju-night .working .ju .eyes-sleep, html.ju-night .working .ju .ju-zzz { opa
 .notice .btn { white-space: nowrap; }
 .chip.clear-filter { background: var(--text); color: var(--bg, #fff); border-color: var(--text); margin-bottom: 8px; }
 .chip.clear-filter:hover { opacity: .85; }
+
+/* =====================================================================
+   Clean look (v0.2): the system font, neutral greys, one accent colour,
+   thin borders, small radii. Ju keeps its colour; the interface stays quiet.
+   ===================================================================== */
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", Roboto, Arial, sans-serif;
+  --bg: #f7f7f8; --bg2: #f7f7f8; --card: #ffffff; --card-solid: #ffffff;
+  --text: #18181b; --muted: #6b6b76; --line: #e4e4e7;
+  --accent: #4f46e5; --accent2: #4f46e5; --mint: #16a34a; --rec: #e11d48; --hl: #fef08a;
+  --radius: 14px; --shadow: 0 1px 2px rgba(16, 24, 40, .05);
+  font-family: var(--font); font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f0f12; --bg2: #0f0f12; --card: #17171b; --card-solid: #17171b;
+    --text: #ececf1; --muted: #9a9aa6; --line: #2a2a31;
+    --accent: #8b85ff; --accent2: #8b85ff; --mint: #4ade80; --hl: #5b4a00;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f0f12; --bg2: #0f0f12; --card: #17171b; --card-solid: #17171b;
+  --text: #ececf1; --muted: #9a9aa6; --line: #2a2a31;
+  --accent: #8b85ff; --accent2: #8b85ff; --mint: #4ade80; --hl: #5b4a00; --shadow: none;
+}
+/* Ju's colour choice now tints only Ju and small highlights, never the whole UI */
+:root[data-ju-color] { --accent2: var(--accent); }
+
+h1, h2, h3, h4, .title, .rec-time, .brand, .drop strong, .summary h4, .answer h4, .summary strong,
+.chip-head, .list-head, .nav .nav-btn b, .tips b { font-family: var(--font-display) !important; letter-spacing: -.01em; }
+h1, h2, h3 { font-weight: 650; }
+.title { font-weight: 650; font-size: 1.45rem; }
+.rec-time { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.topbar { background: color-mix(in srgb, var(--bg) 85%, transparent); padding: 8px 22px; }
+.brand { font-size: 1.15rem; font-weight: 650; gap: 8px; }
+.brand span { color: var(--text); }
+.brand .ju { width: 30px; height: 30px; }
+
+.card, .detail, .list li, .panel, .ju-says { border: 1px solid var(--line) !important; box-shadow: var(--shadow); }
+.card, .detail { border-radius: var(--radius); }
+.list li { border-radius: 12px; }
+.list li:hover { transform: none; border-color: color-mix(in srgb, var(--text) 25%, var(--line)) !important; }
+.list li.sel, .list li[aria-selected="true"] { border-color: var(--accent) !important; box-shadow: 0 0 0 1px var(--accent); }
+.panel { border-radius: 16px; }
+
+.drop { border: 1px dashed color-mix(in srgb, var(--text) 22%, var(--line)); border-radius: var(--radius); }
+.drop:hover { transform: none; background: color-mix(in srgb, var(--text) 3%, transparent); }
+.drop strong { font-weight: 600; font-size: .98rem; }
+
+.ask input, .chat-form input, input[type="search"], input[type="text"], textarea, .tags-input, #q, #tagsIn {
+  border: 1px solid var(--line) !important; border-radius: 10px !important; font-weight: 400 !important; box-shadow: none; }
+.ask input:focus, .chat-form input:focus, input:focus, textarea:focus {
+  outline: none; border-color: var(--accent) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent) !important; }
+
+.btn, .nav .nav-btn, .nav a.nav-btn, .icon-btn {
+  border: 1px solid var(--line); border-radius: 9px; font-weight: 550; font-size: .875rem; padding: 7px 12px; box-shadow: none; }
+.btn:hover:not(:disabled), .nav .nav-btn:hover, .nav a.nav-btn:hover { transform: none; box-shadow: none; background: color-mix(in srgb, var(--text) 5%, var(--card-solid)); }
+.btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 85%, var(--bg)); }
+.btn.summarize { border-color: var(--line); }
+.btn.danger { color: var(--rec); border-color: color-mix(in srgb, var(--rec) 35%, var(--line)); }
+
+.chip { font-weight: 500; font-size: .8rem; border-radius: 7px; padding: 4px 10px; }
+.chip:hover { transform: none; background: color-mix(in srgb, var(--text) 5%, var(--card-solid)); }
+.chip.topic, .chip.project, .chip.collection { color: var(--text); border-color: var(--line); }
+.chip.project::before, .chip.topic::before, .chip.collection::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.chip.project::before { background: #f97316; }
+.chip.topic::before { background: var(--accent); }
+.chip.collection::before { background: var(--mint); }
+.chip.on, .chip.topic.on, .chip.project.on, .chip.collection.on { background: var(--text); border-color: var(--text); color: var(--bg); }
+.chip.on::before { background: currentColor; }
+.chip small { color: var(--muted); font-weight: 400; }
+.chip.ghost { border-style: dashed; color: var(--muted); }
+.chip-head, .list-head { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 600; color: var(--muted); }
+.chip.clear-filter { background: transparent; color: var(--text); border: 1px solid var(--text); font-weight: 550; }
+.ai-setup { border-radius: 10px; border: 1px dashed var(--line); color: var(--muted); font-weight: 550; }
+.ai-setup:hover { color: var(--text); background: color-mix(in srgb, var(--text) 4%, transparent); }
+
+.segments .ts { color: var(--muted); font-weight: 500; }
+.segments .ts:hover:not(:disabled) { color: var(--accent); }
+.segments li.playing { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.msg.me { background: var(--text); color: var(--bg); font-weight: 450; border-radius: 14px 14px 4px 14px; }
+.pill { border-radius: 8px; font-weight: 550; font-size: .78rem; }
+.seg { border: 1px solid var(--line); border-radius: 9px; }
+.seg button.on { background: var(--text); color: var(--bg); }
+.notice { border-radius: 12px; font-weight: 500; }
+a { color: var(--accent); }
+
+/* Back link: always top-left */
+.back-link { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); text-decoration: none; font-weight: 550; font-size: .9rem; padding: 6px 10px 6px 6px; border-radius: 8px; }
+.back-link:hover { color: var(--text); background: color-mix(in srgb, var(--text) 5%, transparent); }
+.list li.list-head { border: none !important; box-shadow: none !important; background: none !important; padding: 10px 4px 2px; }
+.summary { background: color-mix(in srgb, var(--text) 3%, var(--card-solid)); border: 1px solid var(--line); border-radius: 12px; }
+.summary h4 { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }

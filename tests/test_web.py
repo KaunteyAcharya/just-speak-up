@@ -302,3 +302,30 @@ def test_ju_personality_setting(client):
     assert load_config().ju_color == "ember"
     client.put("/api/settings/app", json={"ju_color": "rainbow"})  # unknown: ignored
     assert load_config().ju_color == "ember"
+
+
+def test_home_page_numbers(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta
+
+    from juspeakup import home
+    from juspeakup.storage.vault import Entry, Segment
+
+    monkeypatch.setattr(home, "config_dir", lambda: tmp_path)
+    now = datetime(2026, 12, 14, 18, 0)
+
+    def entry(i, days_ago, text, tags=(), summary=""):
+        return Entry(id=f"e{i}", created=now - timedelta(days=days_ago, hours=1), device="pc", duration=120,
+                     engine="x", language="en", segments=[Segment(text, 0, 1)], tags=list(tags), summary=summary)
+
+    es = [entry(1, 0, "We met Arjun and then Arjun said hi to Priya and Priya agreed.",
+                summary="- [ ] Arjun: book the testing agency by Wednesday\n- Launch is set for January 27."),
+          entry(2, 0, "type this please", tags=["dictation"]), entry(3, 1, "yesterday note"), entry(4, 3, "old")]
+    home.count_ask(now.date())
+    d = home.home_data(es, ai_ok=True, now=now)
+    assert d["today"] == {"minutes": 4.0, "words": 16, "recordings": 1, "dictations": 1, "asks": 1}
+    assert d["streak"] == 2 and len(d["week"]) == 7 and d["week"][-1]["count"] == 2
+    assert d["todos"][0]["text"].startswith("Arjun: book") and any("January 27" in u["text"] for u in d["upcoming"])
+    assert "Arjun" in d["people"] and "Priya" in d["people"]
+    assert [x["id"] for x in d["latest"]] == ["e1", "e3", "e4"]  # dictations are not "recordings"
+    quiet = home.home_data(es, ai_ok=False, now=now)
+    assert quiet["todos"] == [] and quiet["upcoming"] == []  # without the AI: numbers only

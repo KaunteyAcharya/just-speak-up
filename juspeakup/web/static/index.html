@@ -6,13 +6,17 @@
   <meta name="color-scheme" content="light dark">
   <title>JuSpeakUp</title>
   <link rel="icon" href="/static/icon.svg">
-  <link rel="stylesheet" href="/static/style.css?v=1.10">
-  <script src="/static/ju.js?v=1.10"></script>
+  <link rel="stylesheet" href="/static/style.css?v=1.11">
+  <script src="/static/ju.js?v=1.11"></script>
 </head>
 <body>
   <div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
   <header class="topbar">
     <div class="brand"><span data-ju class="brand-ju"></span><span>JuSpeakUp</span></div>
+    <div class="pages" role="tablist" aria-label="Pages">
+      <button role="tab" data-page="home">Home</button>
+      <button role="tab" data-page="recs">Recordings</button>
+    </div>
     <nav class="nav">
       <a href="/dictate" class="nav-btn" title="Dictation bubble: speak, then paste anywhere"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor" fill-opacity=".18"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg><span>Dictate</span></a>
       <a href="/setup" class="nav-btn" title="Use JuSpeakUp from your phone"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="3.5" fill="currentColor" fill-opacity=".18"/><path d="M10.5 18.5h3"/></svg><span>Phone</span></a>
@@ -60,6 +64,8 @@
       <ul id="list" class="list" aria-live="polite"></ul>
     </section>
 
+    <section id="home" class="home" aria-label="Home"></section>
+
     <section id="detail" class="detail" aria-label="Transcript">
       <div class="empty">
         <span data-ju></span>
@@ -89,10 +95,11 @@
       <button class="btn danger delete">Delete</button>
     </div>
   </template>
-  <script src="/static/app.js?v=1.10"></script>
-  <script src="/static/fun.js?v=1.10"></script>
-  <script src="/static/welcome.js?v=1.10"></script>
-  <script src="/static/talk.js?v=1.10"></script>
-  <script src="/static/tour.js?v=1.10"></script>
+  <script src="/static/app.js?v=1.11"></script>
+  <script src="/static/fun.js?v=1.11"></script>
+  <script src="/static/welcome.js?v=1.11"></script>
+  <script src="/static/talk.js?v=1.11"></script>
+  <script src="/static/tour.js?v=1.11"></script>
+  <script src="/static/home.js?v=1.11"></script>
 </body>
 </html>

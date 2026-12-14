@@ -592,6 +592,23 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
 
     # ---------- local AI ----------
 
+    @app.get("/api/home")
+    def home_api():
+        """Today, this week, to-dos and dates Ju heard (AI only), and what you talk about."""
+        from juspeakup.home import home_data
+
+        entries = []
+        for f in vault.json_files():
+            try:
+                entries.append(vault.load(f.stem))
+            except Exception:  # noqa: BLE001 - one bad file must not break the page
+                continue
+        try:
+            ai_ok = bool(llm.status().get("ok"))
+        except Exception:  # noqa: BLE001
+            ai_ok = False
+        return home_data(entries, ai_ok=ai_ok)
+
     @app.get("/api/ai/status")
     def ai_status():
         return {"model": llm.model, "embed_model": llm.embed_model, "url": llm.url, **llm.status()}
@@ -647,6 +664,9 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         n = len(vault.json_files())
         about = (f"The user has {n} recording{'s' if n != 1 else ''} saved. "
                  f"You're sitting at the edge of their screen; they hold {cfg.dictate_hotkey} to talk to you.")
+        from juspeakup.home import count_ask
+
+        count_ask()
         try:
             with ai_lock:
                 sem = SemanticIndex(index(), llm)
@@ -676,6 +696,10 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
 
             cfg.user_name = heard
             set_config_value("user_name", heard)
+
+        from juspeakup.home import count_ask
+
+        count_ask()
 
         def gen():
             try:

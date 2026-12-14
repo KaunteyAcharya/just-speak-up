@@ -53,6 +53,8 @@ class Config:
     dictate_method: str = "paste"
     dictate_live: bool = True       # show words while you speak (desktop bubble)
     dictate_whisper: bool = False   # boost quiet speech (whisper mode)
+    voice_name: str = "heart"       # Ju's voice (see Settings)
+    voice_speed: float = 1.0        # 0.7 (slow) to 1.5 (fast)
     ju_mode: str = "type"           # the bubble: "type" (types what you say) or "talk" (answers you out loud)
     auto_topics: bool = True        # local AI adds topic chips to new recordings
     user_name: str = ""            # what Ju calls you (say "Ju, my name is ..." or set it in Settings)

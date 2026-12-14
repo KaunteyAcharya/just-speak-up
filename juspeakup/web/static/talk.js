@@ -25,7 +25,7 @@ function stopSpeaking() {
 
 async function fetchSentence(text) {
   const r = await fetch("/api/speak", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, voice: talk.voice }) });
+    body: JSON.stringify({ text }) });  // voice and speed come from Settings
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || "Ju couldn't speak");
   return URL.createObjectURL(await r.blob());
 }

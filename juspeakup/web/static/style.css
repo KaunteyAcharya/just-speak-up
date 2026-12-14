@@ -521,3 +521,8 @@ a { color: var(--accent); }
 .topics-view .chip-row { margin: 0 0 18px; }
 .topics-view .chip-head { display: block; margin-bottom: 8px; }
 .topics-btn { width: 100%; justify-content: space-between; display: flex; align-items: center; }
+.voice-row { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center; }
+.voice-row label { display: flex; gap: 8px; align-items: center; font-weight: 550; }
+.voice-row select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card-solid); color: var(--text); font: inherit; }
+.voice-row .speed input { width: 180px; accent-color: var(--accent); }
+.voice-row .speed b { font-weight: 500; color: var(--muted); font-size: .88rem; min-width: 130px; }

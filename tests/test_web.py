@@ -283,3 +283,13 @@ def test_optional_downloads_explain_themselves(client):
     info = client.get("/api/optional").json()
     for f in info["features"].values():
         assert f["download_mb"] > 0 and f["models"] and all(m["license"] for m in f["models"]) and f["fit"]["why"]
+
+
+def test_voice_speed_setting(client):
+    s = client.get("/api/settings/app").json()
+    assert s["voice_speed"] == 1.0 and s["voice_name"] == "heart"
+    client.put("/api/settings/app", json={"voice_speed": 3, "voice_name": "emma"})
+    s = client.get("/api/settings/app").json()
+    assert s["voice_speed"] == 1.5 and s["voice_name"] == "emma"  # clamped to the fastest allowed
+    client.put("/api/settings/app", json={"voice_name": "nobody"})
+    assert client.get("/api/settings/app").json()["voice_name"] == "emma"

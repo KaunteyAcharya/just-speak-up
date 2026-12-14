@@ -104,7 +104,7 @@ COOKIE = "vv_key"
 class SpeakBody(BaseModel):
     text: str
     voice: str = ""
-    speed: float = 1.0
+    speed: float | None = None  # None: the speed chosen in Settings
 
 
 def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = None, llm=None, on_show=None) -> FastAPI:
@@ -484,12 +484,22 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
 
     @app.get("/api/settings/app")
     def get_app_settings():
-        return {"check_updates": cfg.check_updates, "user_name": cfg.user_name}
+        return {"check_updates": cfg.check_updates, "user_name": cfg.user_name,
+                "voice_name": cfg.voice_name, "voice_speed": cfg.voice_speed}
 
     @app.put("/api/settings/app")
     def put_app_settings(body: dict):
         from juspeakup.config import set_config_value
 
+        if "voice_speed" in body:
+            cfg.voice_speed = round(min(1.5, max(0.7, float(body["voice_speed"]))), 2)
+            set_config_value("voice_speed", cfg.voice_speed)
+        if "voice_name" in body:
+            from juspeakup.ai import voice as v
+
+            if body["voice_name"] in v.VOICES:
+                cfg.voice_name = body["voice_name"]
+                set_config_value("voice_name", cfg.voice_name)
         if "user_name" in body:
             cfg.user_name = str(body["user_name"]).strip()[:60]
             set_config_value("user_name", cfg.user_name)
@@ -714,7 +724,9 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         text = body.text.strip()[:1200]
         if not text:
             raise HTTPException(400, "Nothing to say")
-        samples, rate = get_voice().say(text, voice=body.voice or v.DEFAULT_VOICE, speed=min(1.5, max(0.7, body.speed)))
+        speed = cfg.voice_speed if body.speed is None else body.speed
+        voice = body.voice or cfg.voice_name or v.DEFAULT_VOICE
+        samples, rate = get_voice().say(text, voice=voice, speed=min(1.5, max(0.7, float(speed))))
         return Response(v.to_wav(samples, rate), media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
     @app.post("/api/voice/warm")

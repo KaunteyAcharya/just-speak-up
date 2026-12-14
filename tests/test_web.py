@@ -28,7 +28,7 @@ def client(tmp_path, monkeypatch):
     from juspeakup.web.app import create_app
 
     monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path / "home"))
-    cfg = Config(vault=str(tmp_path / "vault"))
+    cfg = Config(vault=str(tmp_path / "vault"), auto_topics=False)
     with TestClient(create_app(cfg, engine_loader=Fake)) as c:
         yield c
 
@@ -107,7 +107,7 @@ def remote(tmp_path, monkeypatch):
 
     monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(webapp, "LOOPBACK", set())
-    cfg = Config(vault=str(tmp_path / "vault"))
+    cfg = Config(vault=str(tmp_path / "vault"), auto_topics=False)
     with TestClient(webapp.create_app(cfg, engine_loader=Fake, key="s3cret")) as c:
         yield c
 

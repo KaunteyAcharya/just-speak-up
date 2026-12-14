@@ -1,13 +1,13 @@
 #!/bin/sh
 # JuSpeakUp installer for macOS and Linux.
-#   curl -LsSf https://raw.githubusercontent.com/OWNER/juspeakup/main/install.sh | sh
+#   curl -LsSf https://raw.githubusercontent.com/KaunteyAcharya/just-speak-up/main/install.sh | sh
 #
 # Installs uv (if missing), then JuSpeakUp as a command-line tool (with NVIDIA
 # GPU extras on Linux when nvidia-smi is present) and downloads the default
 # speech model. No root, account or API key needed.
 set -eu
 
-REPO="${JUSPEAKUP_REPO:-OWNER/juspeakup}"
+REPO="${JUSPEAKUP_REPO:-KaunteyAcharya/just-speak-up}"
 say() { printf '\033[36m==> %s\033[0m\n' "$1"; }
 
 if ! command -v uv >/dev/null 2>&1; then

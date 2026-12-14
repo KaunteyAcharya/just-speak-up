@@ -15,13 +15,13 @@ Free, fully local speech-to-text with a searchable history of everything you say
 **Windows** (PowerShell):
 
 ```powershell
-irm https://raw.githubusercontent.com/OWNER/juspeakup/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/KaunteyAcharya/just-speak-up/main/install.ps1 | iex
 ```
 
 **macOS / Linux**:
 
 ```bash
-curl -LsSf https://raw.githubusercontent.com/OWNER/juspeakup/main/install.sh | sh
+curl -LsSf https://raw.githubusercontent.com/KaunteyAcharya/just-speak-up/main/install.sh | sh
 ```
 
 The installers set up [uv](https://docs.astral.sh/uv/), install JuSpeakUp as a command (with NVIDIA GPU support when a GPU is found), and download the default model (about 660 MB, once). No admin rights needed.

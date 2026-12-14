@@ -1,12 +1,12 @@
 # JuSpeakUp installer for Windows.
-#   irm https://raw.githubusercontent.com/OWNER/juspeakup/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/KaunteyAcharya/just-speak-up/main/install.ps1 | iex
 #
 # Installs uv (if missing), then JuSpeakUp as a command-line tool, with the
 # NVIDIA GPU extras when an NVIDIA GPU is present, and downloads the default
 # speech model. Nothing needs admin rights, an account or an API key.
 
 $ErrorActionPreference = "Stop"
-$Repo = if ($env:JUSPEAKUP_REPO) { $env:JUSPEAKUP_REPO } else { "OWNER/juspeakup" }
+$Repo = if ($env:JUSPEAKUP_REPO) { $env:JUSPEAKUP_REPO } else { "KaunteyAcharya/just-speak-up" }
 
 function Say($msg) { Write-Host "==> $msg" -ForegroundColor Cyan }
 

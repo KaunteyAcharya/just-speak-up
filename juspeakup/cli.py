@@ -471,14 +471,14 @@ def dictate(
     hotkey = hotkey or cfg.dictate_hotkey
     cleanup = cleanup or cfg.dictate_cleanup
     keep = cfg.dictate_save if save is None else save
-    llm = None
-    if cleanup == "llm":
-        from juspeakup.ai.llm import LLM
+    from juspeakup.ai.llm import LLM
 
-        llm = LLM.from_config(cfg)
-        if not llm.status()["ok"]:
+    llm = LLM.from_config(cfg)  # also used for "make this shorter" rewrites of selected text
+    if not llm.status()["ok"]:
+        if cleanup == "llm":
             console.print("[yellow]Local AI not available; using basic cleanup.[/yellow]")
-            cleanup, llm = "basic", None
+            cleanup = "basic"
+        llm = None
 
     def saver(tr, audio):
         _vault(cfg).save(tr, audio=audio if cfg.keep_audio else None, tags=["dictation"])
@@ -486,6 +486,7 @@ def dictate(
     d = Dictator(
         engine_loader=lambda: load_engine(engine or cfg.engine, hotwords=cfg.hotwords(), language=cfg.language or None, device=cfg.device),
         cleanup=cleanup, method=cfg.dictate_method, save=saver if keep else None, llm=llm,
+        live=cfg.dictate_live, whisper=cfg.dictate_whisper,
     )
     d.listeners.append(lambda: console.print(f"[dim]{d.state}:[/dim] {d.message}", highlight=False))
     listen_hotkey(hotkey, d)

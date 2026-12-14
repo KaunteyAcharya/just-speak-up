@@ -22,6 +22,7 @@ dependencies = [
   "cryptography>=42",
   "qrcode>=7.4",
   "pynput>=1.7",
+  "pillow>=10",
   "pyperclip>=1.8",
 ]
 

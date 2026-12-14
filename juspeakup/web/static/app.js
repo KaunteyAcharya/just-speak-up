@@ -22,7 +22,7 @@ const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: "short"
 const splitTags = (s) => s.split(",").map((t) => t.trim().replace(/^#/, "")).filter(Boolean);
 function toast(msg, ms = 2600) {
   const t = document.createElement("div");
-  t.className = "toast"; t.textContent = msg;
+  t.className = "toast"; t.textContent = msg; t.setAttribute("role", "status");
   document.body.append(t);
   setTimeout(() => t.remove(), ms);
 }
@@ -33,8 +33,8 @@ async function pollStatus() {
   try {
     const s = await api("/api/status");
     el.className = "pill " + (s.state === "ready" ? "ready" : s.state === "error" ? "error" : "");
-    el.textContent = s.state === "ready" ? `● ${s.engine}` : s.state === "error" ? "engine error" : "loading engine…";
-    el.title = s.state === "error" ? s.error : `Vault: ${s.vault}`;
+    el.textContent = s.state === "ready" ? "Ready" : s.state === "error" ? "Speech model error" : "Getting ready…";
+    el.title = s.state === "error" ? s.error : `Speech model: ${s.engine}\nVault: ${s.vault}`;
     if (s.state === "loading") setTimeout(pollStatus, 1500);
   } catch { el.textContent = "offline"; setTimeout(pollStatus, 3000); }
 }
@@ -43,41 +43,176 @@ async function pollStatus() {
 const state = { q: "", tag: null, selected: null };
 let searchTimer;
 
+const PIN = "pinned";
+const PIN_SVG = '<svg class="ico pin-ico" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M15 3l6 6-3 1-3 3 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 3-3z"/></svg>';
+const pinOrder = () => { try { return JSON.parse(localStorage.getItem("ju_pin_order") || "[]"); } catch { return []; } };
+const savePinOrder = (ids) => localStorage.setItem("ju_pin_order", JSON.stringify(ids));
+let dragId = null;
+
+async function setTags(id, tags) {
+  await api(`/api/entries/${encodeURIComponent(id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tags }) });
+}
+async function addTag(id, tag, on = true) {
+  const e = await api(`/api/entries/${encodeURIComponent(id)}`);
+  const tags = new Set(e.tags || []);
+  on ? tags.add(tag) : tags.delete(tag);
+  await setTags(id, [...tags]);
+}
+
+function entryItem(r, i, mode) {
+  const li = document.createElement("li");
+  li.dataset.id = r.id;
+  li.tabIndex = 0;
+  li.setAttribute("role", "button");
+  li.style.setProperty("--i", Math.min(i, 15));
+  const pinned = (r.tags || []).includes(PIN);
+  li.className = (r.id === state.selected ? "sel " : "") + (pinned ? "pinned" : "");
+  const tags = (r.tags || []).filter((t) => !t.startsWith("topic") && t !== PIN).map(tagBadge).join(" ");
+  const body = mode === "search"
+    ? esc(r.snippet).replace(/\x02/g, "<mark>").replace(/\x03/g, "</mark>")
+    : esc(r.title || r.preview || "(no speech)");
+  const right = mode === "search" ? `@${clock(r.start)}` : clock(r.duration);
+  li.innerHTML = `<div class="when"><span>${pinned ? PIN_SVG : ""}${when(r.created)} ${tags}</span><span>${right}</span></div><div class="prev">${body}</div>`;
+  li.onclick = () => openEntry(r.id, mode === "search" ? r.start : null);
+  li.onkeydown = (e) => { if (e.key === "Enter") li.click(); };
+  // drag: onto "Pinned" to pin, onto a collection chip to file it, within pins to reorder
+  li.draggable = true;
+  li.ondragstart = (e) => { dragId = r.id; li.classList.add("dragging"); e.dataTransfer.setData("text/plain", r.id); e.dataTransfer.effectAllowed = "move"; };
+  li.ondragend = () => { dragId = null; li.classList.remove("dragging"); document.querySelectorAll(".drop-before,.drop-ok").forEach((x) => x.classList.remove("drop-before", "drop-ok")); };
+  if (pinned) {
+    li.ondragover = (e) => { if (dragId && dragId !== r.id) { e.preventDefault(); li.classList.add("drop-before"); } };
+    li.ondragleave = () => li.classList.remove("drop-before");
+    li.ondrop = async (e) => {
+      e.preventDefault();
+      const ids = [...document.querySelectorAll("#list li.pinned")].map((x) => x.dataset.id).filter((x) => x !== dragId);
+      ids.splice(ids.indexOf(r.id), 0, dragId);
+      if (!(await isPinned(dragId))) await addTag(dragId, PIN);
+      savePinOrder(ids);
+      loadList();
+    };
+  }
+  return li;
+}
+async function isPinned(id) {
+  return !!document.querySelector(`#list li.pinned[data-id="${CSS.escape(id)}"]`);
+}
+
+function juEmpty(html) {
+  return `<li class="none"><span data-ju></span>${html}</li>`;
+}
+
 async function loadList() {
   const p = new URLSearchParams({ q: state.q, limit: "100" });
   if (state.tag) p.set("tag", state.tag);
-  const data = await api("/api/entries?" + p);
+  const browsing = !state.q && !state.tag;
+  const [data, pins] = await Promise.all([
+    api("/api/entries?" + p),
+    browsing ? api("/api/entries?tag=" + PIN + "&limit=100") : Promise.resolve(null),
+  ]);
+  if (data.total != null) state.total = data.total;
   const ul = $("#list");
   ul.innerHTML = "";
   if (!data.results.length) {
-    ul.innerHTML = `<li class="none">${state.q ? "No matches." : "Nothing here yet. Press the red button and say something."}</li>`;
+    ul.innerHTML = state.q
+      ? juEmpty(`<span>Hmm, I didn't hear you say “${esc(state.q)}”.</span><button class="btn" id="tryAsk">Ask me instead</button>`)
+      : state.tag ? juEmpty("<span>Nothing with this label yet.</span>")
+      : juEmpty("<span>Nothing here yet. Tap me up there and say something!</span>");
+    juMount(ul);
+    $("#tryAsk")?.addEventListener("click", () => { $("#askQ").value = state.q; $("#askForm").requestSubmit(); });
     return;
   }
-  for (const r of data.results) {
-    const li = document.createElement("li");
-    li.dataset.id = r.id;
-    if (r.id === state.selected) li.className = "sel";
-    const tags = (r.tags || []).map((t) => `<span class="tag">#${esc(t)}</span>`).join(" ");
-    const body = data.mode === "search"
-      ? esc(r.snippet).replace(/\x02/g, "<mark>").replace(/\x03/g, "</mark>")
-      : esc(r.title || r.preview || "(no speech)");
-    const right = data.mode === "search" ? `@${clock(r.start)}` : clock(r.duration);
-    li.innerHTML = `<div class="when"><span>${when(r.created)} ${tags}</span><span>${right}</span></div><div class="prev">${body}</div>`;
-    li.onclick = () => openEntry(r.id, data.mode === "search" ? r.start : null);
-    ul.append(li);
+  let i = 0;
+  if (pins && pins.results.length) {
+    const order = pinOrder();
+    const rank = (id) => { const k = order.indexOf(id); return k < 0 ? 1e9 : k; };
+    const sorted = [...pins.results].sort((a, b) => rank(a.id) - rank(b.id));
+    ul.append(listHead("Pinned", true));
+    for (const r of sorted) ul.append(entryItem(r, i++, "recent"));
+    ul.append(listHead("Recent", false));
+  } else if (browsing) {
+    ul.append(listHead("Drag a recording here to pin it", true, true));
   }
+  const pinnedIds = new Set((pins?.results || []).map((r) => r.id));
+  for (const r of data.results) if (!pinnedIds.has(r.id)) ul.append(entryItem(r, i++, data.mode));
+  juMount(ul);
+}
+
+function listHead(text, pinTarget, ghost = false) {
+  const li = document.createElement("li");
+  li.className = "list-head";
+  li.innerHTML = (pinTarget ? PIN_SVG : "") + `<span>${esc(text)}</span>`;
+  if (ghost) li.style.opacity = ".7";
+  if (pinTarget) {
+    li.ondragover = (e) => { if (dragId) { e.preventDefault(); li.classList.add("drop-ok"); } };
+    li.ondragleave = () => li.classList.remove("drop-ok");
+    li.ondrop = async (e) => {
+      e.preventDefault();
+      li.classList.remove("drop-ok");
+      try { await addTag(dragId, PIN); savePinOrder([dragId, ...pinOrder().filter((x) => x !== dragId)]); juSound("pop"); toast("Pinned 📌"); refresh(); }
+      catch (err) { toast(err.message); }
+    };
+  }
+  return li;
+}
+
+const PROJECT = "project:", TOPIC = "topic:", COLL = "collection:";
+function tagLabel(t) {
+  if (t.startsWith(PROJECT)) return t.slice(PROJECT.length);
+  if (t.startsWith(COLL)) return t.slice(COLL.length);
+  if (t.startsWith(TOPIC)) return t.slice(TOPIC.length);
+  return "#" + t;
+}
+function tagBadge(t) {
+  const cls = t.startsWith(PROJECT) ? "tag project" : t.startsWith(COLL) ? "tag collection" : "tag";
+  return `<span class="${cls}">${esc(tagLabel(t))}</span>`;
 }
 
 async function loadTags() {
   const tags = await api("/api/tags");
   const box = $("#tagFilter");
   box.innerHTML = "";
-  for (const { tag, count } of tags) {
-    const b = document.createElement("button");
-    b.className = "chip" + (state.tag === tag ? " on" : "");
-    b.textContent = `#${tag} ${count}`;
-    b.onclick = () => { state.tag = state.tag === tag ? null : tag; loadTags(); loadList(); };
-    box.append(b);
+  const groups = [
+    ["Projects", tags.filter((x) => x.tag.startsWith(PROJECT)), "project"],
+    ["Collections", tags.filter((x) => x.tag.startsWith(COLL)), "collection"],
+    ["Topics", tags.filter((x) => x.tag.startsWith(TOPIC)), "topic"],
+    ["Tags", tags.filter((x) => !x.tag.startsWith(PROJECT) && !x.tag.startsWith(COLL) && !x.tag.startsWith("topic") && x.tag !== PIN), ""],
+  ];
+  for (const [name, items, kind] of groups) {
+    if (!items.length && kind !== "topic") continue;
+    const row = document.createElement("div");
+    row.className = "chip-row";
+    row.innerHTML = `<span class="chip-head">${name}</span>`;
+    for (const { tag, count } of items.slice(0, kind === "topic" ? 24 : 40)) {
+      const b = document.createElement("button");
+      b.className = `chip ${kind}` + (state.tag === tag ? " on" : "");
+      b.innerHTML = `${esc(tagLabel(tag))} <small>${count}</small>`;
+      b.setAttribute("aria-pressed", state.tag === tag ? "true" : "false");
+      b.onclick = () => { state.tag = state.tag === tag ? null : tag; loadTags(); loadList(); };
+      if (kind === "collection") {
+        b.ondragover = (e) => { if (dragId) { e.preventDefault(); b.classList.add("drop-ok"); } };
+        b.ondragleave = () => b.classList.remove("drop-ok");
+        b.ondrop = async (e) => {
+          e.preventDefault(); b.classList.remove("drop-ok");
+          try { await addTag(dragId, tag); juSound("pop"); toast(`Added to ${tagLabel(tag)}`); refresh(); } catch (err) { toast(err.message); }
+        };
+      }
+      row.append(b);
+    }
+    if (kind === "topic") {
+      const f = document.createElement("button");
+      f.className = "chip ghost";
+      f.textContent = items.length ? "↻ find more" : "Find topics with AI";
+      f.title = "Let the local AI read recordings that have no topics yet";
+      f.onclick = async () => {
+        try {
+          const r = await api("/api/topics/backfill", { method: "POST" });
+          toast(r.queued ? `Ju is reading ${r.queued} recording${r.queued > 1 ? "s" : ""}… topics appear as they're done` : "Everything already has topics");
+          if (r.queued) { let n = 0; const t = setInterval(() => { loadTags(); if (++n > 20) clearInterval(t); }, 6000); }
+        } catch (e) { toast(e.message); }
+      };
+      row.append(f);
+    }
+    box.append(row);
   }
 }
 
@@ -103,7 +238,8 @@ async function openEntry(id, seekTo = null) {
   const saveBtn = $(".save", view), segList = $(".segments", view);
 
   title.value = e.title || "";
-  tagsIn.value = (e.tags || []).join(", ");
+  const special = (t) => t === PIN || t === "topic" || [PROJECT, TOPIC, COLL].some((p) => t.startsWith(p));
+  tagsIn.value = (e.tags || []).filter((t) => !special(t)).join(", ");
   $(".meta", view).textContent =
     `${new Date(e.created).toLocaleString()} · ${clock(e.duration)} · ${e.engine}${e.language ? " · " + e.language : ""} · ${e.device}`;
   $(".export", view).href = "data:text/markdown;charset=utf-8," + encodeURIComponent(toMarkdown(e));
@@ -153,7 +289,7 @@ async function openEntry(id, seekTo = null) {
       await api(`/api/entries/${encodeURIComponent(e.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: title.value, tags: splitTags(tagsIn.value), segments: e.segments.length ? segments : null }),
+        body: JSON.stringify({ title: title.value, tags: [...(e.tags || []).filter(special), ...splitTags(tagsIn.value)], segments: e.segments.length ? segments : null }),
       });
       toast("Saved");
       await refresh();
@@ -175,6 +311,44 @@ async function openEntry(id, seekTo = null) {
     const text = [...segList.querySelectorAll(".txt")].map((d) => d.textContent).join(" ");
     try { await navigator.clipboard.writeText(text); toast("Copied"); } catch { toast("Copy needs HTTPS or localhost"); }
   };
+  const pinBtn = $(".pin", view);
+  const paintPin = () => {
+    const on = (e.tags || []).includes(PIN);
+    pinBtn.classList.toggle("on", on);
+    pinBtn.setAttribute("aria-pressed", String(on));
+    pinBtn.innerHTML = PIN_SVG + (on ? " Pinned" : " Pin");
+  };
+  paintPin();
+  pinBtn.onclick = async () => {
+    const on = !(e.tags || []).includes(PIN);
+    try {
+      await addTag(e.id, PIN, on);
+      e.tags = on ? [...(e.tags || []), PIN] : e.tags.filter((t) => t !== PIN);
+      if (on) savePinOrder([e.id, ...pinOrder().filter((x) => x !== e.id)]);
+      paintPin(); juSound("pop"); loadList();
+    } catch (err) { toast(err.message); }
+  };
+  const collBox = $(".coll-pop", view);
+  $(".collect", view).onclick = async () => {
+    const tags = await api("/api/tags");
+    const names = tags.filter((x) => x.tag.startsWith(COLL)).map((x) => x.tag.slice(COLL.length));
+    collBox.innerHTML = `<input list="collList" placeholder="Collection name" aria-label="Collection name"><datalist id="collList">${names.map((n) => `<option value="${esc(n)}">`).join("")}</datalist><button class="btn">Add</button>`;
+    const inp = $("input", collBox);
+    inp.focus();
+    const go = async () => {
+      const name = inp.value.trim();
+      if (!name) return;
+      try {
+        await addTag(e.id, COLL + name);
+        e.tags = [...(e.tags || []), COLL + name];
+        toast(`Added to ${name}`); juSound("pop"); refresh();
+        openEntry(e.id);
+      } catch (err) { toast(err.message); }
+    };
+    $("button", collBox).onclick = go;
+    inp.onkeydown = (ev) => { if (ev.key === "Enter") go(); if (ev.key === "Escape") openEntry(e.id); };
+  };
+
   $(".delete", view).onclick = async () => {
     if (!confirm("Delete this recording and its transcript? This removes the files from your vault.")) return;
     await api(`/api/entries/${encodeURIComponent(e.id)}`, { method: "DELETE" });
@@ -211,33 +385,68 @@ function md(text, cite) {
 
 // ---------------- ask your recordings ----------------
 
-$("#askForm").onsubmit = async (ev) => {
-  ev.preventDefault();
-  const question = $("#askQ").value.trim();
-  if (!question) return;
+const chat = { turns: [] };  // [{q, a}] for follow-up questions
+
+function renderChat() {
   const view = $("#detail");
   document.body.classList.add("show-detail");
-  view.innerHTML = `<div class="answer"><button class="back icon-btn" aria-label="Back">←</button><h3>${esc(question)}</h3><p class="hint">Searching your recordings and thinking… (the first question can take a minute while the local AI loads)</p></div>`;
-  $(".back", view).onclick = () => document.body.classList.remove("show-detail");
-  try {
-    const a = await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
-    const box = $(".answer", view);
-    const shown = a.sources.filter((s) => !a.cited.length || a.cited.includes(s.n));
-    box.innerHTML = `<button class="back icon-btn" aria-label="Back">←</button><h3>${esc(question)}</h3>
-      <div class="answer-text">${md(a.answer, true)}</div>
-      ${shown.length ? "<h4>Sources</h4>" : ""}
-      <ol class="sources">${shown.map((s) => `<li data-n="${s.n}"><a href="#" data-id="${esc(s.id)}" data-start="${s.start}">[${s.n}] ${esc(when(s.created))} · ${clock(s.start)}${s.title ? " · " + esc(s.title) : ""}</a><div class="hint">${esc(s.text)}</div></li>`).join("")}</ol>`;
-    $(".back", box).onclick = () => document.body.classList.remove("show-detail");
-    const open = (s) => openEntry(s.id, s.start);
-    box.querySelectorAll(".sources a").forEach((el) => el.onclick = (e) => { e.preventDefault(); open({ id: el.dataset.id, start: +el.dataset.start }); });
-    box.querySelectorAll("a.cite").forEach((el) => el.onclick = (e) => {
-      e.preventDefault();
-      const s = a.sources.find((x) => x.n === +el.dataset.n);
-      if (s) open(s);
-    });
-  } catch (err) {
-    $(".answer", view).innerHTML = `<h3>${esc(question)}</h3><p>${esc(err.message)}</p>`;
+  view.innerHTML = `<div class="chat">
+      <div class="chat-head"><button class="back icon-btn" aria-label="Back">←</button><h3>Ask Ju</h3>
+        <button class="btn" id="newChat">New chat</button></div>
+      <div class="chat-log"></div>
+      <form class="chat-form"><input placeholder="Ask a follow-up…" autocomplete="off"><button class="btn primary">Send</button></form>
+    </div>`;
+  const log = $(".chat-log", view);
+  for (const t of chat.turns) {
+    const me = document.createElement("div");
+    me.className = "msg me";
+    me.textContent = t.q;
+    log.append(me);
+    const ju = document.createElement("div");
+    ju.className = "msg ju-msg" + (t.a ? "" : " working");
+    if (!t.a) {
+      ju.innerHTML = `<span data-ju></span><div class="bubble-text hint">${t.err ? esc(t.err) : "Searching your recordings…"}</div>`;
+    } else {
+      const shown = t.a.sources.filter((x) => !t.a.cited.length || t.a.cited.includes(x.n));
+      ju.innerHTML = `<span data-ju></span><div class="bubble-text"><div class="answer-text">${md(t.a.answer, true)}</div>
+        ${shown.length ? `<div class="src-chips">${shown.map((x) => `<a href="#" class="src" data-n="${x.n}" title="${esc(x.text)}">[${x.n}] ${esc(when(x.created))} · ${clock(x.start)}</a>`).join("")}</div>` : ""}</div>`;
+      const open = (n) => { const x = t.a.sources.find((y) => y.n === n); if (x) openEntry(x.id, x.start); };
+      ju.querySelectorAll("a.cite, a.src").forEach((el) => el.onclick = (e) => { e.preventDefault(); open(+el.dataset.n); });
+    }
+    log.append(ju);
   }
+  juMount(view);
+  log.scrollTop = log.scrollHeight;
+  $(".back", view).onclick = () => document.body.classList.remove("show-detail");
+  $("#newChat").onclick = () => { chat.turns = []; $("#askQ").focus(); renderChat(); };
+  const form = $(".chat-form", view);
+  form.onsubmit = (e) => { e.preventDefault(); askJu($("input", form).value); };
+  if (chat.turns.length) $("input", form).focus();
+}
+
+async function askJu(question) {
+  question = question.trim();
+  if (!question || chat.turns.some((t) => !t.a && !t.err)) return;
+  const history = chat.turns.filter((t) => t.a).flatMap((t) => [
+    { role: "user", content: t.q }, { role: "assistant", content: t.a.answer }]);
+  const turn = { q: question, a: null };
+  chat.turns.push(turn);
+  renderChat();
+  try {
+    turn.a = await api("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, history }) });
+  } catch (err) {
+    turn.err = err.message;
+  }
+  renderChat();
+}
+
+$("#askForm").onsubmit = (ev) => {
+  ev.preventDefault();
+  const q = $("#askQ").value;
+  $("#askQ").value = "";
+  chat.turns = [];  // the sidebar box starts a fresh conversation
+  askJu(q);
 };
 
 function toMarkdown(e) {
@@ -252,6 +461,8 @@ async function upload(blob, name, extra = {}) {
   job.className = "job";
   job.innerHTML = `<span>Transcribing ${esc(name)}…</span><span class="spinner"></span>`;
   $("#jobs").append(job);
+  const recCard = $(".recorder");
+  recCard.classList.add("working");  // Ju thinks while transcribing
   const fd = new FormData();
   fd.append("file", blob, name);
   fd.append("tags", extra.tags || "");
@@ -259,9 +470,15 @@ async function upload(blob, name, extra = {}) {
   try {
     const e = await api("/api/transcribe", { method: "POST", body: fd });
     job.remove();
+    recCard.classList.remove("working");
+    const before = state.total || 0;
     await refresh();
     openEntry(e.id);
+    celebrate(before, state.total || 0);
   } catch (err) {
+    recCard.classList.remove("working");
+    juReact("confused", 2200);
+    juSound("error");
     job.className = "job err";
     job.innerHTML = `<span>${esc(name)}: ${esc(err.message)}</span><button class="icon-btn">×</button>`;
     $("button", job).onclick = () => job.remove();
@@ -317,17 +534,27 @@ async function startRec() {
   src.connect(an);
   const buf = new Float32Array(an.fftSize);
   const fill = $("#meterFill");
+  const bars = [...$("#wave").children];
+  let frame = 0;
   const draw = () => {
     an.getFloatTimeDomainData(buf);
     let sum = 0; for (const v of buf) sum += v * v;
     const db = 20 * Math.log10(Math.sqrt(sum / buf.length) + 1e-9);
-    fill.style.width = Math.max(0, Math.min(100, ((db + 60) / 60) * 100)) + "%";
+    const lv = Math.max(0, Math.min(1, (db + 55) / 45));
+    fill.style.width = lv * 100 + "%";
+    recBtn.style.setProperty("--lv", lv.toFixed(3));  // Ju's mouth follows your voice
+    if (++frame % 3 === 0) {  // scrolling waveform
+      for (let i = 0; i < bars.length - 1; i++) bars[i].style.height = bars[i + 1].style.height;
+      bars[bars.length - 1].style.height = 4 + lv * 26 + "px";
+    }
     rec.raf = requestAnimationFrame(draw);
   };
   draw();
 
   rec.timer = setInterval(() => { $("#recTime").textContent = clock((Date.now() - rec.t0) / 1000); }, 250);
   recBtn.classList.add("on");
+  juSound("start");
+  $(".recorder").classList.add("listening", "on-air");
   recBtn.setAttribute("aria-pressed", "true");
   recBtn.setAttribute("aria-label", "Stop recording");
   $("#recHint").textContent = "Recording… tap again to stop.";
@@ -340,10 +567,14 @@ function stopRec() {
   clearInterval(rec.timer);
   rec.ctx?.close();
   $("#meterFill").style.width = "0";
+  recBtn.style.setProperty("--lv", 0);
+  $(".recorder").classList.remove("listening", "on-air");
+  $("#wave").querySelectorAll("span").forEach((b) => (b.style.height = "4px"));
   recBtn.classList.remove("on");
+  juSound("stop");
   recBtn.setAttribute("aria-pressed", "false");
   recBtn.setAttribute("aria-label", "Start recording");
-  $("#recHint").textContent = "Tap to record. Everything stays on this device.";
+  $("#recHint").textContent = "Tap Ju to record. Everything stays on this device.";
 }
 
 function onRecStop() {
@@ -356,11 +587,20 @@ function onRecStop() {
 }
 
 recBtn.onclick = () => (rec.mr?.state === "recording" ? stopRec() : startRec());
-document.addEventListener("keydown", (e) => {
-  // Space toggles recording when not typing
-  if (e.code === "Space" && !e.target.closest("input, [contenteditable], textarea, button")) { e.preventDefault(); recBtn.click(); }
-});
+
+const MILESTONES = [1, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000];
+function celebrate(before, after) {
+  const hit = MILESTONES.find((m) => before < m && after >= m);
+  if (hit) {
+    setTimeout(() => { juReact("party", 2600); juSound("done"); }, 300);
+    toast(hit === 1 ? "Your very first recording! 🎉" : `That's ${hit} recordings! 🎉 Ju is proud of you`, 4000);
+  } else {
+    setTimeout(() => juReact("happy"), 300);
+    juSound("done");
+  }
+}
 
 // ---------------- start ----------------
+$("#wave").innerHTML = "<span></span>".repeat(32);
 pollStatus();
 refresh();

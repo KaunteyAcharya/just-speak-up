@@ -1,21 +1,38 @@
-"""A small always-on-top microphone bubble for the desktop.
+"""Ju, the floating dictation mascot for the desktop.
 
-Click it to start dictating, click again to stop. Drag it anywhere.
-Right-click for a menu (quit). On Windows the bubble never takes keyboard
+Click Ju to start dictating, click again to stop. Drag it anywhere.
+Right-click for a menu (quit). On Windows the window never takes keyboard
 focus, so the text goes to the app you were typing in.
 
-Colours: grey = ready, red (pulsing with your voice) = listening,
-amber = transcribing, dark red = error. Built on tkinter (part of Python).
+Ju is drawn with Pillow (4x supersampled, flat colours) and animated about
+30 times a second: it bobs and blinks when ready, turns red and moves its
+mouth with your voice while listening, turns amber with darting eyes while
+transcribing, and sleeps while the speech model loads.
 """
 
 from __future__ import annotations
 
+import math
 import sys
+import time
 import tkinter as tk
 
-SIZE = 56
-KEY = "#010203"  # transparent colour key around the circle
-COLORS = {"loading": "#6b7280", "idle": "#3f3f46", "recording": "#e5484d", "working": "#f5a524", "error": "#7f1d1d"}
+from PIL import Image, ImageDraw, ImageTk
+
+WIN = 92  # window size in pixels
+SS = 4  # supersampling factor
+KEY = "#010203"  # transparent colour key on Windows
+INK = (42, 22, 56)
+MOUTH = (107, 24, 56)
+LEAF = (91, 197, 138)
+CHEEK = (255, 143, 177)
+BODY = {
+    "loading": (214, 196, 210),
+    "idle": (255, 122, 138),
+    "recording": (255, 77, 109),
+    "working": (255, 178, 62),
+    "error": (150, 120, 140),
+}
 
 
 def _no_activate(win: tk.Tk) -> None:
@@ -31,12 +48,134 @@ def _no_activate(win: tk.Tk) -> None:
     user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST)
 
 
+def draw_ju(state: str, level: float, t: float, size: int = WIN) -> Image.Image:
+    """One animation frame of Ju as an RGBA image (`t` = seconds, `level` 0..1)."""
+    n = size * SS
+    img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    k = n / 150  # Ju is designed on a 120-unit grid inside a 150-unit frame (room for ripples)
+    ox = 15
+
+    def P(x, y):
+        return (ox + x) * k, (oy + y) * k
+
+    def ell(cx, cy, rx, ry, fill, width=0, outline=None):
+        (x0, y0), (x1, y1) = P(cx - rx, cy - ry), P(cx + rx, cy + ry)
+        d.ellipse((x0, y0, x1, y1), fill=fill, outline=outline, width=int(width * k) if width else 0)
+
+    # motion
+    if state == "recording":
+        oy = 18 + math.sin(t * 14) * 1.5
+    elif state == "working":
+        oy = 18 + math.sin(t * 6) * 3
+    elif state in ("loading", "sleeping"):
+        oy = 20 + math.sin(t * 1.2) * 1.2
+    elif state == "happy":
+        oy = 18 - abs(math.sin(t * 9)) * 9
+    elif state == "error":
+        oy = 18
+    else:
+        oy = 18 + math.sin(t * 2) * 2.5
+
+    # ripples while listening
+    if state == "recording":
+        for phase in (0.0, 0.5):
+            p = (t * 0.8 + phase) % 1.0
+            r = 52 + p * 20
+            a = int(200 * (1 - p))
+            ell(60, 66, r, r, None, width=2.5, outline=(255, 77, 109, a))
+
+    # leaf sprout
+    d.line([P(62, 16), P(67, 8), P(76, 6)], fill=LEAF, width=int(4.5 * k), joint="curve")
+    ell(76, 8, 7, 4, LEAF)
+
+    # body (squash a little with the voice)
+    sq = level * 4 if state == "recording" else 0
+    ell(60, 66 + sq / 2, 52 + sq / 2, 50 - sq / 2, BODY.get(state, BODY["idle"]), width=3, outline=INK)
+    ell(40, 38, 12, 6, (255, 255, 255, 90))
+
+    # cheeks
+    ell(30, 80, 8, 5, CHEEK + (150,))
+    ell(90, 80, 8, 5, CHEEK + (150,))
+
+    # eyes
+    blink = (t % 4.3) < 0.13 and state in ("idle", "working")
+    dx = math.sin(t * 5) * 3 if state == "working" else 0
+    for ex in (43, 77):
+        if state == "happy":  # ^ ^
+            x0, y0 = P(ex - 8, 58)
+            x1, y1 = P(ex + 8, 74)
+            d.arc((x0, y0, x1, y1), 200, 340, fill=INK, width=int(4 * k))
+        elif state == "error" and ex == 43:  # x
+            d.line([P(ex - 6, 58), P(ex + 6, 70)], fill=INK, width=int(4 * k))
+            d.line([P(ex + 6, 58), P(ex - 6, 70)], fill=INK, width=int(4 * k))
+        elif state == "error":
+            ell(ex, 64, 6, 8, INK)
+        elif state in ("loading", "sleeping"):  # closed, peaceful
+            x0, y0 = P(ex - 7, 56)
+            x1, y1 = P(ex + 7, 68)
+            d.arc((x0, y0, x1, y1), 20, 160, fill=INK, width=int(3.5 * k))
+        elif blink:  # closed: a little arc
+            x0, y0 = P(ex - 7, 60)
+            x1, y1 = P(ex + 7, 70)
+            d.arc((x0, y0, x1, y1), 200, 340, fill=INK, width=int(3.5 * k))
+        else:
+            big = 1.12 if state == "recording" else 1.0
+            ell(ex + dx, 64, 7.5 * big, 9.5 * big, INK)
+            ell(ex + dx + 2.5, 60, 2.8, 2.8, (255, 255, 255))
+
+    # mouth
+    if state == "recording":
+        ell(60, 85, 8 - level * 2, 2.5 + level * 10, MOUTH)
+    elif state in ("loading", "sleeping"):
+        ell(60, 84, 3, 2, MOUTH)
+    elif state == "error":  # wobbly
+        d.line([P(48, 86), P(52, 83), P(56, 86), P(60, 83), P(64, 86), P(68, 83), P(72, 86)],
+               fill=MOUTH, width=int(3.5 * k), joint="curve")
+        d.text(P(100, 8), "?", fill=INK, font_size=int(26 * k))
+    elif state == "happy":  # big open smile
+        x0, y0 = P(48, 72)
+        x1, y1 = P(72, 94)
+        d.chord((x0, y0, x1, y1), 0, 180, fill=MOUTH)
+    elif state == "working":
+        ell(60, 84, 5, 4, MOUTH)
+    else:
+        x0, y0 = P(51, 74)
+        x1, y1 = P(69, 88)
+        d.arc((x0, y0, x1, y1), 20, 160, fill=MOUTH, width=int(4 * k))
+
+    # "z" while sleeping
+    if state in ("loading", "sleeping"):
+        zt = (t * 0.7) % 1.0
+        zx, zy = 100 + zt * 10, 30 - zt * 16
+        d.line([P(zx, zy), P(zx + 8, zy), P(zx, zy + 8), P(zx + 8, zy + 8)], fill=INK + (int(255 * (1 - zt)),), width=int(2.5 * k))
+
+    img = img.resize((size, size), Image.LANCZOS)
+    return img
+
+
+def _for_window(img: Image.Image) -> Image.Image:
+    """Flatten onto the transparent key colour with a hard alpha edge (no dark fringe)."""
+    if sys.platform != "win32":
+        bg = Image.new("RGBA", img.size, (24, 24, 27, 255))
+        bg.alpha_composite(img)
+        return bg.convert("RGB")
+    rgb = Image.new("RGB", img.size, (1, 2, 3))
+    mask = img.getchannel("A").point(lambda a: 255 if a >= 110 else 0)
+    solid = Image.new("RGBA", img.size, (255, 255, 255, 255))
+    solid.alpha_composite(img)
+    rgb.paste(solid.convert("RGB"), (0, 0), mask)
+    return rgb
+
+
 class Bubble:
-    """The floating button. Call ``run()`` on the main thread."""
+    """The floating Ju window. Call ``run()`` on the main thread."""
 
     def __init__(self, dictator, hotkey: str = "") -> None:
         self.d = dictator
         self.hotkey = hotkey
+        self.t0 = time.monotonic()
+        self._prev_state, self._state_since, self._happy_until = dictator.state, self.t0, 0.0
         self.root = tk.Tk()
         self.root.title("JuSpeakUp dictation")
         self.root.overrideredirect(True)
@@ -45,19 +184,12 @@ class Bubble:
             self.root.config(bg=KEY)
             self.root.attributes("-transparentcolor", KEY)
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
-        self.root.geometry(f"{SIZE}x{SIZE}+{sw - SIZE - 24}+{sh // 2}")
-        self.c = tk.Canvas(self.root, width=SIZE, height=SIZE, bg=KEY if sys.platform == "win32" else "#18181b",
-                           highlightthickness=0)
+        self.root.geometry(f"{WIN}x{WIN}+{sw - WIN - 20}+{sh // 2}")
+        self.c = tk.Canvas(self.root, width=WIN, height=WIN, highlightthickness=0, bd=0,
+                           bg=KEY if sys.platform == "win32" else "#18181b")
         self.c.pack()
-        self.ring = self.c.create_oval(2, 2, SIZE - 2, SIZE - 2, fill="", outline="", width=3)
-        self.disc = self.c.create_oval(8, 8, SIZE - 8, SIZE - 8, fill=COLORS["loading"], outline="")
-        # microphone glyph
-        m = SIZE // 2
-        self.c.create_rectangle(m - 5, m - 12, m + 5, m + 4, fill="white", outline="white")
-        self.c.create_oval(m - 5, m - 16, m + 5, m - 8, fill="white", outline="white")
-        self.c.create_oval(m - 5, m, m + 5, m + 8, fill="white", outline="white")
-        self.c.create_arc(m - 10, m - 8, m + 10, m + 10, start=200, extent=140, style="arc", outline="white", width=2)
-        self.c.create_line(m, m + 10, m, m + 15, fill="white", width=2)
+        self.photo = None
+        self.item = self.c.create_image(0, 0, anchor="nw")
         self.tip = None
         self._drag = None
         self._moved = False
@@ -67,12 +199,12 @@ class Bubble:
         self.c.bind("<Button-3>", self._menu)
         self.c.bind("<Enter>", lambda e: self._show_tip())
         self.c.bind("<Leave>", lambda e: self._hide_tip())
-        self.menu = tk.Menu(self.root, tearoff=0)
-        self.menu.add_command(label=f"Hold {hotkey} to dictate" if hotkey else "Click to dictate", state="disabled")
-        self.menu.add_separator()
-        self.menu.add_command(label="Quit JuSpeakUp dictation", command=self.root.destroy)
+        self.preview = None  # live words card
+        self.preview_label = None
+        self.whisper_var = tk.BooleanVar(value=dictator.whisper)
+        self.live_var = tk.BooleanVar(value=dictator.live)
         self.root.after(50, lambda: _no_activate(self.root))
-        self.root.after(80, self._tick)
+        self.root.after(30, self._tick)
 
     # ---------- interaction ----------
 
@@ -93,20 +225,75 @@ class Bubble:
         self._drag = None
 
     def _menu(self, e) -> None:
-        self.menu.tk_popup(e.x_root, e.y_root)
+        m = tk.Menu(self.root, tearoff=0)
+        m.add_command(label=f"Hold {self.hotkey} to dictate" if self.hotkey else "Click Ju to dictate", state="disabled")
+        m.add_separator()
+        m.add_command(label="Undo last dictation", command=lambda: self._later(self.d.undo_last))
+        again = tk.Menu(m, tearoff=0)
+        for text in list(self.d.history):
+            short = text.replace("\n", " ")
+            short = short[:48] + "…" if len(short) > 48 else short
+            again.add_command(label=short, command=lambda t=text: self._later(lambda: self.d.paste_again(t)))
+        if not self.d.history:
+            again.add_command(label="(nothing yet)", state="disabled")
+        m.add_cascade(label="Paste again", menu=again)
+        m.add_separator()
+        m.add_checkbutton(label="Show words while I speak", variable=self.live_var,
+                          command=lambda: setattr(self.d, "live", self.live_var.get()))
+        m.add_checkbutton(label="Whisper mode (quiet speech)", variable=self.whisper_var,
+                          command=lambda: setattr(self.d, "whisper", self.whisper_var.get()))
+        m.add_separator()
+        m.add_command(label="Quit JuSpeakUp dictation", command=self.root.destroy)
+        m.tk_popup(e.x_root, e.y_root)
+
+    def _later(self, fn) -> None:
+        """Run after the menu closes and focus is back in the user's app."""
+        import threading
+
+        def go():
+            time.sleep(0.25)
+            fn()
+
+        threading.Thread(target=go, daemon=True).start()
+
+    def _update_preview(self) -> None:
+        text = self.d.partial if self.d.state == "recording" else ""
+        if not text:
+            if self.preview is not None:
+                self.preview.destroy()
+                self.preview = self.preview_label = None
+            return
+        if self.preview is None:
+            self.preview = tk.Toplevel(self.root)
+            self.preview.overrideredirect(True)
+            self.preview.attributes("-topmost", True)
+            self.preview.config(bg="#2a1638")
+            self.preview_label = tk.Label(self.preview, bg="#2a1638", fg="#fff1ea", padx=14, pady=10,
+                                          justify="left", wraplength=320, font=("Segoe UI", 10))
+            self.preview_label.pack()
+            self.root.after(30, lambda: self.preview is not None and _no_activate(self.preview))
+        shown = text if len(text) < 240 else "…" + text[-240:]
+        self.preview_label.config(text=shown)
+        self.preview.update_idletasks()
+        w, h = self.preview.winfo_width(), self.preview.winfo_height()
+        x = self.root.winfo_x() - w - 8
+        if x < 0:
+            x = self.root.winfo_x() + WIN + 8
+        self.preview.geometry(f"+{x}+{self.root.winfo_y() + WIN // 2 - h // 2}")
 
     def _show_tip(self) -> None:
         self._hide_tip()
         msg = self.d.message or self.d.state
         if self.hotkey and self.d.state == "idle":
-            msg = f"{msg} · click or hold {self.hotkey}"
+            msg = f"{msg} · click me or hold {self.hotkey}"
         self.tip = tk.Toplevel(self.root)
         self.tip.overrideredirect(True)
         self.tip.attributes("-topmost", True)
-        tk.Label(self.tip, text=msg, bg="#18181b", fg="#e4e4e7", padx=8, pady=4, font=("Segoe UI", 9)).pack()
+        tk.Label(self.tip, text=msg, bg="#2a1638", fg="#fff1ea", padx=10, pady=5,
+                 font=("Segoe UI Semibold", 9)).pack()
         self.tip.update_idletasks()
-        x = self.root.winfo_x() - self.tip.winfo_width() - 6
-        self.tip.geometry(f"+{max(0, x)}+{self.root.winfo_y() + SIZE // 2 - 12}")
+        x = self.root.winfo_x() - self.tip.winfo_width() - 4
+        self.tip.geometry(f"+{max(0, x)}+{self.root.winfo_y() + WIN // 2 - 14}")
 
     def _hide_tip(self) -> None:
         if self.tip is not None:
@@ -116,16 +303,31 @@ class Bubble:
     # ---------- drawing ----------
 
     def _tick(self) -> None:
+        t = time.monotonic() - self.t0
+        level = getattr(self.d.recorder, "level", 0.0) if self.d.state == "recording" else 0.0
+        frame = _for_window(draw_ju(self._face(), level, t))
+        self.photo = ImageTk.PhotoImage(frame)
+        self.c.itemconfig(self.item, image=self.photo)
+        self._update_preview()
+        self.root.after(33, self._tick)
+
+    def _face(self) -> str:
+        """The state to draw: adds a happy hop after typing, and sleepiness late at night."""
+        now = time.monotonic()
         st = self.d.state
-        self.c.itemconfig(self.disc, fill=COLORS.get(st, COLORS["idle"]))
-        if st == "recording":
-            lv = self.d.recorder.level
-            pad = 6 - int(lv * 5)
-            self.c.coords(self.ring, pad, pad, SIZE - pad, SIZE - pad)
-            self.c.itemconfig(self.ring, outline="#ff9a9d")
-        else:
-            self.c.itemconfig(self.ring, outline="")
-        self.root.after(60, self._tick)
+        if st != self._prev_state:
+            if self._prev_state == "working" and st == "idle" and self.d.message not in (
+                "(no speech heard)", "Cancelled", "Nothing to delete", "Ready"
+            ):
+                self._happy_until = now + 1.4
+            self._prev_state, self._state_since = st, now
+        if st == "idle":
+            if now < self._happy_until:
+                return "happy"
+            hour = time.localtime().tm_hour
+            if (hour >= 23 or hour < 6) and now - self._state_since > 60:
+                return "sleeping"
+        return st
 
     def run(self) -> None:
         self.root.mainloop()

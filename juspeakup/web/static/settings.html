@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JuSpeakUp Settings</title>
+  <link rel="stylesheet" href="/static/style.css?v=1.0">
+  <link rel="icon" href="/static/icon.svg">
+  <style>
+    .settings { max-width: 760px; margin: 0 auto; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+    .settings h2 { margin: 0 0 4px; font-weight: 600; }
+    .settings textarea { width: 100%; min-height: 170px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line);
+      background: var(--card-solid); color: var(--text); font: 15px/1.5 ui-monospace, Consolas, monospace; resize: vertical; }
+    .snip { display: grid; grid-template-columns: 180px 1fr auto; gap: 8px; margin-bottom: 8px; align-items: start; }
+    .snip input, .snip textarea { padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-solid); color: var(--text); font: inherit; }
+    .snip textarea { min-height: 42px; font-family: inherit; }
+    .tips { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; font-size: .92rem; }
+    .tips b { font-family: "Fredoka", sans-serif; font-weight: 600; color: var(--accent2); }
+    .bar { display: flex; gap: 10px; align-items: center; }
+    @media (max-width: 640px) { .snip { grid-template-columns: 1fr; } .tips { grid-template-columns: 1fr; } }
+  </style>
+  <script src="/static/ju.js?v=1.0"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" style="text-decoration:none"><span data-ju></span><span>JuSpeakUp</span></a>
+    <nav class="nav"><a href="/" class="nav-btn">← Back</a></nav>
+  </header>
+  <main class="settings">
+    <section class="card">
+      <h2>Things you can say while dictating</h2>
+      <div class="tips">
+        <div><b>"comma"</b>, <b>"full stop"</b>, <b>"question mark"</b></div>
+        <div><b>"new line"</b>, <b>"new paragraph"</b></div>
+        <div><b>"… make it a bullet list"</b> (at the end)</div>
+        <div><b>"… numbered list"</b> (at the end)</div>
+        <div><b>"delete that"</b> erases the last dictation</div>
+        <div><b>"for the FFP project …"</b> at the start files it under that project</div>
+        <div><b>Select text, hold the keys and say "make this shorter"</b>: the local AI rewrites it</div>
+        <div>Right-click Ju for <b>Undo</b>, <b>Paste again</b> and <b>Whisper mode</b></div>
+      </div>
+      <p class="hint">Chat apps (Slack, WhatsApp, Teams) get no full stop at the end; email and documents always get one; code editors and terminals get no extra punctuation.</p>
+    </section>
+
+    <section class="card">
+      <h2>My words</h2>
+      <p class="hint">One per line. Names and jargon it should spell your way (<code>JuSpeakUp</code>, <code>Priya</code>), or <code>heard =&gt; wanted</code> for words it keeps mishearing (<code>cube control =&gt; kubectl</code>).</p>
+      <textarea id="dict" spellcheck="false" placeholder="JuSpeakUp&#10;cube control => kubectl"></textarea>
+    </section>
+
+    <section class="card">
+      <h2>Snippets</h2>
+      <p class="hint">Say the trigger on its own (or "insert …") and the saved text is typed instead.</p>
+      <div id="snips"></div>
+      <button class="btn" id="addSnip">+ Add snippet</button>
+    </section>
+
+    <div class="bar">
+      <button class="btn primary" id="save">Save</button>
+      <span id="msg" class="hint"></span>
+    </div>
+    <p class="hint">Changes apply to the next dictation, on the laptop and the phone.</p>
+  </main>
+  <script>
+    const $ = (s) => document.querySelector(s);
+    function addSnip(k = "", v = "") {
+      const row = document.createElement("div");
+      row.className = "snip";
+      row.innerHTML = `<input placeholder="my address"><textarea placeholder="12 Park Street, …"></textarea><button class="btn" title="Remove">✕</button>`;
+      row.querySelector("input").value = k;
+      row.querySelector("textarea").value = v;
+      row.querySelector("button").onclick = () => row.remove();
+      $("#snips").append(row);
+    }
+    async function load() {
+      const d = await (await fetch("/api/settings/dictation")).json();
+      $("#dict").value = d.dictionary;
+      $("#snips").innerHTML = "";
+      Object.entries(d.snippets).forEach(([k, v]) => addSnip(k, v));
+      if (!Object.keys(d.snippets).length) addSnip();
+    }
+    $("#addSnip").onclick = () => addSnip();
+    $("#save").onclick = async () => {
+      const snippets = {};
+      document.querySelectorAll(".snip").forEach((r) => {
+        const k = r.querySelector("input").value.trim(), v = r.querySelector("textarea").value;
+        if (k && v.trim()) snippets[k] = v;
+      });
+      const r = await fetch("/api/settings/dictation", { method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dictionary: $("#dict").value, snippets }) });
+      $("#msg").textContent = r.ok ? "Saved ✓" : "Could not save";
+      if (r.ok) load();
+    };
+    load();
+  </script>
+</body>
+</html>

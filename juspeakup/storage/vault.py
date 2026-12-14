@@ -183,6 +183,13 @@ class Vault:
     ) -> Entry:
         """Write a new entry (json + md, and opus if audio is given)."""
         created = (created or datetime.now()).replace(microsecond=0)
+        tags = list(tags or [])
+        if not any(t.startswith("project:") for t in tags):
+            from juspeakup.ai.organize import project_tag
+
+            pt = project_tag(transcript.text)  # "I'm saying this for the FFP project" -> project:FFP
+            if pt:
+                tags.append(pt)
         eid = self.new_id(created)
         p = self.paths(eid)
         p["json"].parent.mkdir(parents=True, exist_ok=True)

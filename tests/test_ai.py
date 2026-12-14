@@ -267,7 +267,7 @@ def test_web_dictate_summarize_ask(tmp_path, monkeypatch):
     from juspeakup.web.app import create_app
 
     monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path / "home"))
-    cfg = Config(vault=str(tmp_path / "vault"), keep_audio=False)
+    cfg = Config(vault=str(tmp_path / "vault"), keep_audio=False, auto_topics=False)
 
     class E:
         name = "fake"

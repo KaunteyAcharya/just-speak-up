@@ -80,9 +80,20 @@ class EntryPatch(BaseModel):
 
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
+class DictationSettings(BaseModel):
+    dictionary: str = ""
+    snippets: dict[str, str] = {}
+
+
+class ChatTurn(BaseModel):
+    role: str
+    content: str
+
+
 class AskBody(BaseModel):
     question: str
     tags: list[str] | None = None
+    history: list[ChatTurn] = []
 
 
 OPEN_PATHS = {"/setup", "/ca.crt", "/static/style.css", "/manifest.webmanifest", "/static/icon.svg"}
@@ -110,6 +121,35 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         from juspeakup.ai.llm import LLM
 
         llm = LLM.from_config(cfg)
+
+    # ---------- background topic tagging (local AI) ----------
+    import queue as _queue
+
+    topic_jobs: _queue.Queue = _queue.Queue()
+
+    def topic_worker() -> None:
+        from juspeakup.ai.organize import TOPIC_PREFIX, tag_topics
+
+        while True:
+            eid = topic_jobs.get()
+            try:
+                if not llm.status().get("ok"):
+                    continue
+                idx = index()
+                try:
+                    existing = [t[len(TOPIC_PREFIX):] for t, _ in idx.all_tags() if t.startswith(TOPIC_PREFIX)]
+                finally:
+                    idx.close()
+                with ai_lock:
+                    tag_topics(vault, eid, llm, existing)
+            except Exception:  # noqa: BLE001 - topics are a bonus; never crash the server
+                pass
+
+    def queue_topics(eid: str) -> None:
+        if cfg.auto_topics:
+            topic_jobs.put(eid)
+
+    threading.Thread(target=topic_worker, daemon=True).start()
 
     @app.middleware("http")
     async def require_key(request: Request, call_next):
@@ -179,7 +219,8 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
                     {"id": h.id, "created": h.created.isoformat(), "start": h.start,
                      "snippet": h.snippet, "tags": h.tags, "title": h.title} for h in hits
                 ]}
-            return {"mode": "recent", "results": idx.recent(since=since_dt, tags=tags, limit=limit)}
+            total = idx.db.execute("SELECT COUNT(*) FROM entries").fetchone()[0]
+            return {"mode": "recent", "total": total, "results": idx.recent(since=since_dt, tags=tags, limit=limit)}
         finally:
             idx.close()
 
@@ -265,6 +306,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
                 title=title,
                 source=None if suffix == ".webm" and not file.filename else file.filename,
             )
+            queue_topics(e.id)
         finally:
             Path(tmp.name).unlink(missing_ok=True)
         return entry_json(e.id)
@@ -274,6 +316,33 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
     @app.get("/dictate", response_class=HTMLResponse)
     def dictate_page():
         return (STATIC / "dictate.html").read_text(encoding="utf-8")
+
+    @app.get("/settings", response_class=HTMLResponse)
+    def settings_page():
+        return (STATIC / "settings.html").read_text(encoding="utf-8")
+
+    @app.get("/api/settings/dictation")
+    def get_dictation_settings():
+        from juspeakup.dictate import extras
+
+        p = extras.dictionary_path()
+        return {
+            "dictionary": p.read_text(encoding="utf-8") if p.exists() else "",
+            "snippets": extras.load_snippets(),
+        }
+
+    @app.put("/api/settings/dictation")
+    def put_dictation_settings(body: DictationSettings):
+        import json as _json
+
+        from juspeakup.dictate import extras
+
+        d = extras.dictionary_path()
+        d.parent.mkdir(parents=True, exist_ok=True)
+        d.write_text(body.dictionary.strip() + "\n" if body.dictionary.strip() else "", encoding="utf-8")
+        snips = {k.strip(): v for k, v in body.snippets.items() if k.strip() and v.strip()}
+        extras.snippets_path().write_text(_json.dumps(snips, indent=2, ensure_ascii=False), encoding="utf-8")
+        return get_dictation_settings()
 
     @app.get("/manifest.webmanifest")
     def manifest():
@@ -297,7 +366,13 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         return Response("self.addEventListener('fetch', () => {});", media_type="text/javascript")
 
     @app.post("/api/dictate")
-    def dictate(file: UploadFile = File(...), save: bool = Form(True), cleanup: str = Form("")):
+    def dictate(
+        file: UploadFile = File(...),
+        save: bool = Form(True),
+        cleanup: str = Form(""),
+        whisper: bool = Form(False),
+        partial: bool = Form(False),
+    ):
         """Short utterance -> cleaned text (for the dictation bubble)."""
         from juspeakup.audio.io import load_audio
         from juspeakup.dictate.cleanup import clean
@@ -315,19 +390,30 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
                 raise HTTPException(400, f"Could not read audio: {e}") from e
         finally:
             Path(tmp.name).unlink(missing_ok=True)
+        from juspeakup.dictate import extras
+
         if audio.size < 16000 * 0.3:
-            return {"text": "", "id": None}
+            return {"text": "", "id": None, "action": None}
+        if whisper or cfg.dictate_whisper:
+            audio = extras.boost_quiet(audio)
         tr = engine.transcribe(audio)
+        if partial:  # live words while still speaking: raw text, nothing saved
+            return {"text": tr.text.strip(), "id": None, "action": None}
         mode = cleanup or cfg.dictate_cleanup
         if mode == "llm":
             with ai_lock:
                 text = clean(tr.text, "llm", llm)
         else:
             text = clean(tr.text, mode)
+        fin = extras.finish(text)
+        if fin.action == "undo":
+            return {"text": "", "id": None, "action": "undo"}
+        text = fin.text
         eid = None
-        if save and cfg.dictate_save and text:
+        if save and cfg.dictate_save and text and fin.action != "snippet":
             eid = vault.save(tr, audio=audio if cfg.keep_audio else None, tags=["dictation"]).id
-        return {"text": text, "id": eid}
+            queue_topics(eid)
+        return {"text": text, "id": eid, "action": fin.action}
 
     # ---------- local AI ----------
 
@@ -351,6 +437,22 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             raise _ai_error(e) from e
         return entry_json(eid)
 
+    @app.post("/api/topics/backfill")
+    def topics_backfill():
+        """Queue topic tagging for every recording that has none yet."""
+        from juspeakup.ai.organize import needs_topics
+
+        n = 0
+        for f in vault.json_files():
+            try:
+                e = vault.load(f.stem)
+            except Exception:  # noqa: BLE001
+                continue
+            if needs_topics(e.tags) and len(e.text.split()) >= 8:
+                topic_jobs.put(e.id)
+                n += 1
+        return {"queued": n}
+
     @app.post("/api/ask")
     def ask(body: AskBody):
         from juspeakup.ai.assist import answer
@@ -362,7 +464,8 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         try:
             with ai_lock:
                 sem = SemanticIndex(index(), llm)
-                a = answer(body.question, sem, llm, tags=body.tags)
+                a = answer(body.question, sem, llm, tags=body.tags,
+                           history=[t.model_dump() for t in body.history])
         except LLMError as e:
             raise _ai_error(e) from e
         return {

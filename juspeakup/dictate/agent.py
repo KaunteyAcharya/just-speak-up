@@ -10,12 +10,14 @@ import queue
 import sys
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
 
 from juspeakup.audio.io import SAMPLE_RATE
+from juspeakup.dictate import extras
 from juspeakup.dictate.cleanup import clean
 
 
@@ -51,6 +53,55 @@ class Recorder:
             self._stream = None
         self.level = 0.0
         return np.concatenate(self.frames) if self.frames else np.zeros(0, np.float32)
+
+
+def _press_combo(key_char: str) -> None:
+    from pynput.keyboard import Controller, Key
+
+    kb = Controller()
+    mod = Key.cmd if sys.platform == "darwin" else Key.ctrl
+    with kb.pressed(mod):
+        kb.press(key_char)
+        kb.release(key_char)
+
+
+def grab_selection(timeout: float = 0.5) -> str:
+    """Text currently selected in the focused app ('' if none), via a Ctrl+C round trip.
+    The clipboard is restored afterwards."""
+    import pyperclip
+
+    try:
+        old = pyperclip.paste()
+    except Exception:  # noqa: BLE001
+        old = None
+    sentinel = f"__juspeakup_{time.monotonic_ns()}__"
+    try:
+        pyperclip.copy(sentinel)
+        _press_combo("c")
+        t_end = time.monotonic() + timeout
+        got = sentinel
+        while time.monotonic() < t_end:
+            time.sleep(0.03)
+            got = pyperclip.paste()
+            if got != sentinel:
+                break
+        return "" if got == sentinel else got
+    finally:
+        if old is not None:
+            try:
+                pyperclip.copy(old)
+            except Exception:  # noqa: BLE001
+                pass
+
+
+def press_backspace(n: int) -> None:
+    from pynput.keyboard import Controller, Key
+
+    kb = Controller()
+    for _ in range(n):
+        kb.press(Key.backspace)
+        kb.release(Key.backspace)
+        time.sleep(0.002)
 
 
 def paste_text(text: str, method: str = "paste") -> None:
@@ -106,11 +157,21 @@ class Dictator:
     last_text: str = ""
     listeners: list[Callable[[], None]] = field(default_factory=list)
     keys_held: Callable[[], bool] = lambda: False
+    live: bool = True  # transcribe while you speak, for the preview
+    whisper: bool = False  # boost quiet speech
+    styles: dict[str, str] = field(default_factory=dict)  # per-app style overrides
+    app_probe: Callable[[], tuple[str, str]] = extras.foreground_app
+    partial: str = ""  # live words so far
+    history: deque = field(default_factory=lambda: deque(maxlen=10))  # last typed texts, newest first
 
     def __post_init__(self) -> None:
         self.engine = None
         self._jobs: queue.Queue = queue.Queue()
         self._lock = threading.Lock()
+        self._engine_lock = threading.Lock()
+        self._style = "normal"
+        self._last_typed = ""
+        self._last_typed_at = 0.0
         threading.Thread(target=self._load, daemon=True).start()
         threading.Thread(target=self._worker, daemon=True).start()
 
@@ -140,13 +201,44 @@ class Dictator:
             except Exception as e:  # noqa: BLE001
                 self._set("error", f"Microphone error: {e}")
                 return
+            try:
+                self._style = extras.style_for(*self.app_probe(), self.styles)
+            except Exception:  # noqa: BLE001
+                self._style = "normal"
+            self.partial = ""
             self._set("recording", "Listening...")
+            if self.live:
+                threading.Thread(target=self._live_loop, daemon=True).start()
+
+    def _live_loop(self) -> None:
+        """While recording, re-transcribe the last few seconds about once a second."""
+        while self.state == "recording":
+            time.sleep(0.9)
+            frames = list(self.recorder.frames)
+            if self.engine is None or self.state != "recording" or not frames:
+                continue
+            audio = np.concatenate(frames)[-SAMPLE_RATE * 20 :]
+            if audio.size < SAMPLE_RATE * 0.6:
+                continue
+            if self.whisper:
+                audio = extras.boost_quiet(audio)
+            if not self._engine_lock.acquire(blocking=False):
+                continue
+            try:
+                text = self.engine.transcribe(audio).text
+            except Exception:  # noqa: BLE001 - the preview is best effort
+                text = ""
+            finally:
+                self._engine_lock.release()
+            if self.state == "recording" and text:
+                self.partial = text  # the bubble polls this
 
     def stop(self) -> None:
         with self._lock:
             if self.recorder._stream is None:
                 return
             audio = self.recorder.stop()
+            self.partial = ""
             self._set("working", "Transcribing...")
             self._jobs.put(audio)
 
@@ -154,6 +246,7 @@ class Dictator:
         with self._lock:
             if self.recorder._stream is not None:
                 self.recorder.stop()
+            self.partial = ""
             if self.state == "recording":
                 self._set("idle" if self.engine else "loading", "Cancelled")
 
@@ -176,6 +269,27 @@ class Dictator:
                 time.sleep(2)
                 self._set("idle" if self.engine else "error", "Ready")
 
+    def _type(self, text: str) -> None:
+        (self.output or (lambda t: paste_text(t, self.method)))(text)
+        self._last_typed, self._last_typed_at = text, time.monotonic()
+
+    def _wait_keys_released(self) -> None:
+        # Pasting while Alt is still down would send Ctrl+Alt+V instead of Ctrl+V.
+        t_end = time.monotonic() + 3
+        while self.keys_held() and time.monotonic() < t_end:
+            time.sleep(0.02)
+
+    def undo_last(self) -> bool:
+        """Erase the last dictation with Backspace (only right after it was typed)."""
+        if not self._last_typed or time.monotonic() - self._last_typed_at > 300:
+            return False
+        press_backspace(len(self._last_typed))
+        self._last_typed = ""
+        return True
+
+    def paste_again(self, text: str) -> None:
+        self._type(text)
+
     def process(self, audio: np.ndarray) -> str:
         """Transcribe, clean up, type and (optionally) save one utterance."""
         while self.engine is None:
@@ -184,23 +298,45 @@ class Dictator:
             time.sleep(0.1)
         if audio.size < SAMPLE_RATE * 0.3:
             return ""
-        tr = self.engine.transcribe(audio)
-        text = clean(tr.text, self.cleanup, self.llm)
-        if not text:
+        heard = extras.boost_quiet(audio) if self.whisper else audio
+        with self._engine_lock:
+            tr = self.engine.transcribe(heard)
+        raw = tr.text.strip()
+        if not raw:
             return ""
-        self.last_text = text
-        # Wait until the hotkey is fully released: pasting while Alt is still
-        # down would send Ctrl+Alt+V instead of Ctrl+V.
-        t_end = time.monotonic() + 3
-        while self.keys_held() and time.monotonic() < t_end:
-            time.sleep(0.02)
-        (self.output or (lambda t: paste_text(t, self.method)))(text + " ")
-        if self.save is not None:
+        self._wait_keys_released()
+
+        # "Make this shorter" with text selected: rewrite the selection with the local AI.
+        if self.llm is not None and extras.looks_like_instruction(raw):
+            selection = grab_selection()
+            if selection.strip():
+                self._set("working", "Rewriting...")
+                try:
+                    new = extras.rewrite(selection, raw, self.llm)
+                except Exception:  # noqa: BLE001
+                    new = ""
+                if new:
+                    self._type(new)
+                    self.history.appendleft(new)
+                    self.last_text = new
+                    return f"Rewrote: {raw}"
+
+        text = clean(raw, self.cleanup, self.llm)
+        fin = extras.finish(text, style=self._style)
+        if fin.action == "undo":
+            return "Deleted the last dictation" if self.undo_last() else "Nothing to delete"
+        if not fin.text:
+            return ""
+        typed = fin.text if fin.text.endswith("\n") or self._style == "code" else fin.text + " "
+        self.last_text = fin.text
+        self._type(typed)
+        self.history.appendleft(fin.text)
+        if self.save is not None and fin.action != "snippet":
             try:
                 self.save(tr, audio)
             except Exception:  # noqa: BLE001 - typing worked; saving is a bonus
                 pass
-        return text
+        return fin.text
 
 
 def key_name(key) -> str:

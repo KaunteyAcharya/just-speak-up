@@ -121,12 +121,46 @@ def time_filter(question: str, now: datetime | None = None) -> tuple[datetime | 
     return None, None
 
 
-def answer(question: str, sem, llm, *, k: int = 8, tags: list[str] | None = None, now: datetime | None = None) -> Answer:
-    """Retrieve the best passages and answer from them, with citations."""
-    since, until = time_filter(question, now)
-    passages = sem.search(question, k=k, since=since, until=until, tags=tags)
+CONDENSE_SYSTEM = (
+    "Rewrite the user's latest follow-up question as one standalone question that makes sense "
+    "without the conversation (replace 'it', 'that', 'she' and so on with what they refer to). "
+    "Output only the rewritten question."
+)
+
+
+def standalone_question(question: str, history: list[dict], llm) -> str:
+    """Turn a follow-up ('and what did Neha say?') into a full question for searching."""
+    if not history:
+        return question
+    convo = "\n".join(f"{m['role'].capitalize()}: {m['content'][:600]}" for m in history[-6:])
+    try:
+        q = llm.ask(CONDENSE_SYSTEM, f"Conversation:\n{convo}\n\nFollow-up: {question}", max_tokens=80).strip()
+    except Exception:  # noqa: BLE001 - fall back to searching with the raw question
+        return question
+    return q.strip('"') if 3 <= len(q) <= 400 else question
+
+
+def answer(
+    question: str,
+    sem,
+    llm,
+    *,
+    k: int = 8,
+    tags: list[str] | None = None,
+    now: datetime | None = None,
+    history: list[dict] | None = None,
+) -> Answer:
+    """Retrieve the best passages and answer from them, with citations.
+
+    ``history`` is the chat so far ([{role: user|assistant, content}]), so
+    follow-up questions work.
+    """
+    history = [m for m in (history or []) if m.get("role") in ("user", "assistant") and m.get("content")]
+    search_q = standalone_question(question, history, llm)
+    since, until = time_filter(search_q, now)
+    passages = sem.search(search_q, k=k, since=since, until=until, tags=tags)
     if not passages and (since or until):
-        passages = sem.search(question, k=k, tags=tags)  # the date words may not have been a filter
+        passages = sem.search(search_q, k=k, tags=tags)  # the date words may not have been a filter
     if not passages:
         return Answer("I couldn't find anything about that in your recordings.")
     excerpts = "\n\n".join(
@@ -136,10 +170,10 @@ def answer(question: str, sem, llm, *, k: int = 8, tags: list[str] | None = None
         for i, p in enumerate(passages, 1)
     )
     today = (now or datetime.now()).strftime("%A %d %B %Y")
-    text = llm.ask(
-        ASK_SYSTEM.format(today=today),
-        f"Excerpts:\n\n{excerpts}\n\nQuestion: {question}",
-        max_tokens=700,
-    )
+    messages = [{"role": "system", "content": ASK_SYSTEM.format(today=today)}]
+    for m in history[-6:]:
+        messages.append({"role": m["role"], "content": m["content"][:1500]})
+    messages.append({"role": "user", "content": f"Excerpts:\n\n{excerpts}\n\nQuestion: {question}"})
+    text = llm.chat(messages, max_tokens=700)
     cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(passages)})
     return Answer(text, passages, cited)

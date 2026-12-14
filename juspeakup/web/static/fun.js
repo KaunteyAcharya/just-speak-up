@@ -1,0 +1,140 @@
+// Appearance panel, keyboard shortcuts and Ju's tips. Loaded after app.js.
+"use strict";
+
+// ---------- appearance ----------
+const COLORS = [["coral", "#ff7a8a"], ["mint", "#4fd1a5"], ["lavender", "#b49bff"], ["sunny", "#ffc145"], ["sky", "#6cc4ff"]];
+
+function openOverlay(html, center = false) {
+  closeOverlay();
+  const o = document.createElement("div");
+  o.className = "overlay" + (center ? " center" : "");
+  o.innerHTML = html;
+  o.onclick = (e) => { if (e.target === o) closeOverlay(); };
+  document.body.append(o);
+  juMount(o);
+  $("[data-close]", o)?.addEventListener("click", closeOverlay);
+  ($("button", o) || o).focus?.();
+  return o;
+}
+function closeOverlay() { document.querySelector(".overlay")?.remove(); }
+
+function openAppearance() {
+  const p = juPrefs();
+  const sw = (on, label) => `<button class="switch" role="switch" aria-checked="${on}" aria-label="${label}"></button>`;
+  const o = openOverlay(`<div class="panel" role="dialog" aria-label="Appearance">
+    <h3><span style="display:flex;gap:10px;align-items:center"><span data-ju></span>Make Ju yours</span><button class="icon-btn" data-close aria-label="Close">✕</button></h3>
+    <div class="row"><span>Ju's colour</span><div class="swatches">${COLORS.map(([n, c]) =>
+      `<button class="swatch${p.color === n ? " on" : ""}" data-color="${n}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join("")}</div></div>
+    <div class="row"><span>Theme</span><div class="seg">${["auto", "light", "dark"].map((t) =>
+      `<button data-theme="${t}" class="${p.theme === t ? "on" : ""}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
+    <div class="row"><span>Bigger text</span>${sw(p.big, "Bigger text")}</div>
+    <div class="row"><span>High contrast</span>${sw(p.contrast, "High contrast")}</div>
+    <div class="row"><span>Sounds</span>${sw(p.sound, "Sounds")}</div>
+  </div>`);
+  o.querySelectorAll(".swatch").forEach((b) => b.onclick = () => {
+    juSetPref("color", b.dataset.color);
+    o.querySelectorAll(".swatch").forEach((x) => x.classList.toggle("on", x === b));
+    juReact("happy");
+  });
+  o.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
+    juSetPref("theme", b.dataset.theme);
+    o.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === b));
+  });
+  const keys = ["big", "contrast", "sound"];
+  o.querySelectorAll(".switch").forEach((b, i) => b.onclick = () => {
+    const on = b.getAttribute("aria-checked") !== "true";
+    b.setAttribute("aria-checked", String(on));
+    juSetPref(keys[i], on);
+    if (keys[i] === "sound" && on) juSound("pop");
+  });
+}
+
+// ---------- keyboard shortcuts ----------
+const SHORTCUTS = [
+  ["/", "Search"], ["A", "Ask Ju a question"],
+  ["J / K", "Next / previous recording"], ["P", "Pin or unpin the open recording"],
+  ["Esc", "Back / close"], ["T", "Appearance (colours, theme, text size)"], ["?", "This help"],
+];
+function openHelp() {
+  openOverlay(`<div class="panel help" role="dialog" aria-label="Keyboard shortcuts">
+    <h3><span style="display:flex;gap:10px;align-items:center"><span data-ju></span>Keyboard shortcuts</span><button class="icon-btn" data-close aria-label="Close">✕</button></h3>
+    <p class="hint">These work only on this page, and never while you are typing in a box. To dictate anywhere on the computer, hold <kbd>Ctrl</kbd>+<kbd>Alt</kbd>.</p>
+    <dl>${SHORTCUTS.map(([k, v]) => `<dt>${k.split(" / ").map((x) => `<kbd>${x}</kbd>`).join(" / ")}</dt><dd>${v}</dd>`).join("")}</dl>
+  </div>`, true);
+}
+
+function moveSelection(step) {
+  const items = [...document.querySelectorAll("#list li[data-id]")];
+  if (!items.length) return;
+  const cur = items.findIndex((li) => li.classList.contains("sel"));
+  const next = items[Math.max(0, Math.min(items.length - 1, cur < 0 ? 0 : cur + step))];
+  next.focus();
+  next.click();
+  next.scrollIntoView({ block: "nearest" });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const typing = e.target.closest?.("input, textarea, [contenteditable], select");
+  if (e.key === "Escape") {
+    if (document.querySelector(".overlay")) { closeOverlay(); return; }
+    if (typing) { e.target.blur(); return; }
+    document.body.classList.remove("show-detail");
+    return;
+  }
+  if (typing) return;
+  const k = e.key.toLowerCase();
+  if (e.key === "?") { e.preventDefault(); openHelp(); }
+  else if (k === "/") { e.preventDefault(); $("#q").focus(); }
+  else if (k === "a") { e.preventDefault(); $("#askQ").focus(); }
+  else if (k === "j") { e.preventDefault(); moveSelection(1); }
+  else if (k === "k") { e.preventDefault(); moveSelection(-1); }
+  else if (k === "p") { $("#detail .pin")?.click(); }
+  else if (k === "t") { openAppearance(); }
+});
+
+// ---------- Ju's greeting and tips ----------
+const TIPS = [
+  "Try asking me: <b>what did I promise last week?</b>",
+  "Start a recording with <b>“this is for the FFP project”</b> and I'll file it for you.",
+  "Hold <kbd>Ctrl</kbd>+<kbd>Alt</kbd> anywhere on this computer to dictate into any app.",
+  "Say <b>“comma”</b>, <b>“new line”</b> or <b>“make it a bullet list”</b> while dictating.",
+  "Select text, hold the keys and say <b>“make this shorter”</b>. I'll rewrite it.",
+  "Drag a recording onto <b>Pinned</b> to keep it at the top.",
+  "Press <kbd>?</kbd> to see all keyboard shortcuts.",
+  "Press <kbd>T</kbd> to give me a new colour. 🎨",
+  "Open <b>Phone</b> to use me from your phone on the same Wi-Fi.",
+  "Long meeting? Open it and press <b>✨ Summarize</b> for key points and to-dos.",
+  "Nothing you say leaves this computer. Not even to me in the cloud. There is no cloud. 😌",
+];
+function greeting() {
+  const h = new Date().getHours();
+  if (juNight()) return "It's late… I'm a bit sleepy, but I'm still listening. 😴";
+  return h < 12 ? "Good morning! ☀️" : h < 17 ? "Good afternoon!" : "Good evening! 🌙";
+}
+let tipIdx = Math.floor(Math.random() * TIPS.length);
+function showTip() {
+  const empty = document.querySelector("#detail .empty");
+  if (!empty) return;
+  let box = $(".ju-says", empty);
+  if (!box) { box = document.createElement("div"); box.className = "ju-says"; empty.append(box); }
+  box.innerHTML = TIPS[tipIdx++ % TIPS.length];
+  box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
+}
+function setupEmpty() {
+  const empty = document.querySelector("#detail .empty");
+  if (!empty) return;
+  $("h3", empty).textContent = "Hi, I'm Ju!";
+  $("p", empty).textContent = greeting() + " Tap me to record, drop a file, or pick something from your history.";
+  showTip();
+  const ju = $(".ju", empty) || $("[data-ju]", empty);
+  if (ju) { ju.style.cursor = "pointer"; ju.title = "Poke Ju"; ju.onclick = () => { juReact("happy"); juSound("pop"); showTip(); }; }
+}
+setInterval(showTip, 9000);
+
+// ---------- header buttons ----------
+document.addEventListener("DOMContentLoaded", () => {
+  setupEmpty();
+  $("#lookBtn")?.addEventListener("click", openAppearance);
+  $("#helpBtn")?.addEventListener("click", openHelp);
+});

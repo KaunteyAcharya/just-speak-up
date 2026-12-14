@@ -526,3 +526,39 @@ a { color: var(--accent); }
 .voice-row select { padding: 6px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--card-solid); color: var(--text); font: inherit; }
 .voice-row .speed input { width: 180px; accent-color: var(--accent); }
 .voice-row .speed b { font-weight: 500; color: var(--muted); font-size: .88rem; min-width: 130px; }
+
+/* =====================================================================
+   Three columns (v0.3): tools | recordings | the opened recording.
+   Each column scrolls on its own, so the list never pushes the tools away.
+   ===================================================================== */
+.layout { grid-template-columns: 300px minmax(300px, 400px) minmax(0, 1fr); gap: 18px; max-width: 1680px; padding: 18px 22px;
+  height: calc(100vh - 58px); box-sizing: border-box; }
+.sidebar, .listcol, .detail { overflow-y: auto; min-height: 0; scrollbar-width: thin; }
+.sidebar { gap: 12px; padding-right: 2px; }
+.listcol { display: flex; flex-direction: column; gap: 6px; padding-right: 4px; }
+.listcol-head { display: flex; align-items: baseline; gap: 8px; padding: 4px 4px 6px; position: sticky; top: 0; background: var(--bg); z-index: 2; }
+.listcol-head h2 { margin: 0; font-size: 1.05rem; }
+.detail { min-height: 0; }
+.list .list-head { padding-top: 14px; }
+
+/* compact recorder: Ju becomes a big round button, not a whole card */
+.recorder { grid-template-columns: auto 1fr; gap: 12px; padding: 14px; }
+.rec-btn, .rec-btn .ju { width: 64px; height: 64px; }
+.recorder .rec-time { font-size: 1.5rem; }
+.recorder .tags-input { grid-column: 1 / -1; }
+.drop { padding: 14px; }
+.drop .hint { font-size: .8rem; }
+
+/* medium screens: tools and recordings share the left column */
+@media (max-width: 1180px) and (min-width: 801px) {
+  .layout { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); grid-template-rows: auto 1fr; height: auto; }
+  .sidebar { grid-column: 1; grid-row: 1; overflow: visible; }
+  .listcol { grid-column: 1; grid-row: 2; overflow: visible; }
+  .detail { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 70px; max-height: calc(100vh - 90px); }
+}
+/* phones: one column; opening a recording shows only it */
+@media (max-width: 800px) {
+  .layout { grid-template-columns: 1fr; height: auto; }
+  .sidebar, .listcol { overflow: visible; }
+  body.show-detail .listcol { display: none; }
+}

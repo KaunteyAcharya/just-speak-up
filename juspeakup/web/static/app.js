@@ -72,7 +72,7 @@ function entryItem(r, i, mode) {
     ? esc(r.snippet).replace(/\x02/g, "<mark>").replace(/\x03/g, "</mark>")
     : esc(r.title || r.preview || "(no speech)");
   const right = mode === "search" ? `@${clock(r.start)}` : clock(r.duration);
-  li.innerHTML = `<div class="when"><span>${pinned ? PIN_SVG : ""}${when(r.created)} ${tags}</span><span>${right}</span></div><div class="prev">${body}</div>`;
+  li.innerHTML = `<div class="when"><span>${pinned ? PIN_SVG : ""}${!state.q && !pinned ? new Date(r.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : when(r.created)} ${tags}</span><span>${right}</span></div><div class="prev">${body}</div>`;
   li.onclick = () => openEntry(r.id, mode === "search" ? r.start : null);
   li.onkeydown = (e) => { if (e.key === "Enter") li.click(); };
   // drag: onto "Pinned" to pin, onto a collection chip to file it, within pins to reorder
@@ -132,9 +132,32 @@ async function loadList() {
   } else if (browsing) {
     ul.append(listHead("Drag a recording here to pin it", true, true));
   }
+  if (pins && pins.results.length) ul.lastChild?.remove();  // "Recent" is replaced by the day headings
   const pinnedIds = new Set((pins?.results || []).map((r) => r.id));
-  for (const r of data.results) if (!pinnedIds.has(r.id)) ul.append(entryItem(r, i++, data.mode));
+  const byDate = !state.q;  // a search is in best-match order; otherwise group by day
+  let last = null;
+  for (const r of data.results) {
+    if (pinnedIds.has(r.id)) continue;
+    if (byDate) {
+      const b = dayBucket(r.created);
+      if (b !== last) { ul.append(listHead(b, false)); last = b; }
+    }
+    ul.append(entryItem(r, i++, data.mode));
+  }
+  const c = $("#listCount");
+  if (c) c.textContent = state.q || state.tag ? `${data.results.length} found` : (state.total ?? data.results.length) + "";
   juMount(ul);
+}
+
+function dayBucket(iso) {
+  const d = new Date(iso), now = new Date();
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  const diff = Math.round((day(now) - day(d)) / 864e5);
+  if (diff <= 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
+  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  return d.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
 }
 
 function listHead(text, pinTarget, ghost = false) {

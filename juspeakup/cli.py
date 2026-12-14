@@ -14,7 +14,7 @@ from rich.progress import Progress
 from rich.table import Table
 
 from juspeakup import __version__
-from juspeakup.config import config_path, load_config
+from juspeakup.config import config_path, load_config, set_config_value
 
 app = typer.Typer(
     help="JuSpeakUp: free, fully local speech-to-text with a searchable voice history.",
@@ -493,8 +493,10 @@ def dictate(
         engine_loader=lambda: load_engine(engine or cfg.engine, hotwords=cfg.hotwords(), language=cfg.language or None, device=cfg.device),
         cleanup=cleanup, method=cfg.dictate_method, save=saver if keep else None, llm=llm,
         live=cfg.dictate_live, whisper=cfg.dictate_whisper,
-        asker=Asker("http://127.0.0.1:8765"),  # "Ju, ..." questions go to `juspeakup serve`
+        asker=Asker("http://127.0.0.1:8765"),  # talk mode asks `juspeakup serve`
+        mode=cfg.ju_mode, on_mode=lambda m: set_config_value("ju_mode", m),
     )
+    _log_to_file()
     d.listeners.append(lambda: console.print(f"[dim]{d.state}:[/dim] {d.message}", highlight=False))
     listen_hotkey(hotkey, d)
     console.print(
@@ -579,7 +581,9 @@ def desktop_app(
 
     d = Dictator(engine_loader=shared_engine, cleanup=cfg.dictate_cleanup if llm or cfg.dictate_cleanup != "llm" else "basic",
                  method=cfg.dictate_method, save=saver if cfg.dictate_save else None, llm=llm,
-                 live=cfg.dictate_live, whisper=cfg.dictate_whisper, asker=Asker(url))
+                 live=cfg.dictate_live, whisper=cfg.dictate_whisper, asker=Asker(url),
+                 mode=cfg.ju_mode, on_mode=lambda m: set_config_value("ju_mode", m))
+    _log_to_file()
     listen_hotkey(cfg.dictate_hotkey, d)
     win = _Window(url)
     shown.append(win.open)
@@ -650,6 +654,20 @@ def _tell(message: str) -> None:
         root.destroy()
     except Exception:
         console.print(message)
+
+
+def _log_to_file() -> None:
+    """Dictation notes (which app text was typed into) go to ju.log in the settings folder."""
+    import logging
+    from logging.handlers import RotatingFileHandler
+
+    from juspeakup.paths import config_dir
+
+    h = RotatingFileHandler(config_dir() / "ju.log", maxBytes=200_000, backupCount=1, encoding="utf-8")
+    h.setFormatter(logging.Formatter("%(asctime)s %(message)s"))
+    lg = logging.getLogger("juspeakup.dictate")
+    lg.setLevel(logging.INFO)
+    lg.addHandler(h)
 
 
 def _running_app(marker) -> str | None:

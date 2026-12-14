@@ -53,6 +53,7 @@ class Config:
     dictate_method: str = "paste"
     dictate_live: bool = True       # show words while you speak (desktop bubble)
     dictate_whisper: bool = False   # boost quiet speech (whisper mode)
+    ju_mode: str = "type"           # the bubble: "type" (types what you say) or "talk" (answers you out loud)
     auto_topics: bool = True        # local AI adds topic chips to new recordings
     user_name: str = ""            # what Ju calls you (say "Ju, my name is ..." or set it in Settings)
     check_updates: bool = True      # ask GitHub once a day whether a newer version exists (sends nothing about you)

@@ -34,6 +34,7 @@ BODY = {
     "speaking": (255, 122, 138),
     "error": (150, 120, 140),
 }
+TALK_BODY = (150, 128, 255)  # Talk mode: lavender Ju
 
 
 def _no_activate(win: tk.Tk) -> None:
@@ -49,7 +50,7 @@ def _no_activate(win: tk.Tk) -> None:
     user32.SetWindowLongW(hwnd, GWL_EXSTYLE, style | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST)
 
 
-def draw_ju(state: str, level: float, t: float, size: int = WIN) -> Image.Image:
+def draw_ju(state: str, level: float, t: float, size: int = WIN, talk: bool = False) -> Image.Image:
     """One animation frame of Ju as an RGBA image (`t` = seconds, `level` 0..1)."""
     n = size * SS
     img = Image.new("RGBA", (n, n), (0, 0, 0, 0))
@@ -92,7 +93,8 @@ def draw_ju(state: str, level: float, t: float, size: int = WIN) -> Image.Image:
 
     # body (squash a little with the voice)
     sq = level * 4 if state == "recording" else 0
-    ell(60, 66 + sq / 2, 52 + sq / 2, 50 - sq / 2, BODY.get(state, BODY["idle"]), width=3, outline=INK)
+    body = TALK_BODY if talk and state in ("idle", "speaking", "happy", "sleeping") else BODY.get(state, BODY["idle"])
+    ell(60, 66 + sq / 2, 52 + sq / 2, 50 - sq / 2, body, width=3, outline=INK)
     ell(40, 38, 12, 6, (255, 255, 255, 90))
 
     # cheeks
@@ -147,6 +149,13 @@ def draw_ju(state: str, level: float, t: float, size: int = WIN) -> Image.Image:
         x1, y1 = P(69, 88)
         d.arc((x0, y0, x1, y1), 20, 160, fill=MOUTH, width=int(4 * k))
 
+    # Talk mode badge: a little speech bubble
+    if talk:
+        ell(103, 22, 15, 11, (255, 255, 255), width=2.5, outline=INK)
+        d.polygon([P(94, 30), P(90, 40), P(100, 32)], fill=(255, 255, 255))
+        for bx in (96, 103, 110):
+            ell(bx, 22, 2.2, 2.2, INK)
+
     # "z" while sleeping
     if state in ("loading", "sleeping"):
         zt = (t * 0.7) % 1.0
@@ -200,6 +209,8 @@ class Bubble:
         self.c.bind("<ButtonPress-1>", self._press)
         self.c.bind("<B1-Motion>", self._motion)
         self.c.bind("<ButtonRelease-1>", self._release)
+        self.c.bind("<Double-Button-1>", self._double)
+        self._click_job = None
         self.c.bind("<Button-3>", self._menu)
         self.c.bind("<Enter>", lambda e: self._show_tip())
         self.c.bind("<Leave>", lambda e: self._hide_tip())
@@ -224,19 +235,44 @@ class Bubble:
             self.root.geometry(f"+{x}+{y}")
 
     def _release(self, e) -> None:
-        if not self._moved:
-            self.d.toggle()
+        if not self._moved and self._click_job is None:
+            # wait a moment: a second click makes it a double-click (switch mode) instead
+            self._click_job = self.root.after(280, self._single)
         self._drag = None
+
+    def _single(self) -> None:
+        self._click_job = None
+        self.d.toggle()
+
+    def _double(self, e) -> None:
+        if self._click_job is not None:
+            self.root.after_cancel(self._click_job)
+            self._click_job = None
+        if self.d.asker is None:
+            return
+        self.d.set_mode("type" if self.d.mode == "talk" else "talk")
+        self._show_tip()
+
+    def _mode_line(self) -> str:
+        key = f"hold {self.hotkey}" if self.hotkey else "click me"
+        if self.d.mode == "talk":
+            return f"Talk mode: {key} and ask me anything. Double-click for typing mode."
+        return f"Typing mode: {key} and I type what you say. Double-click for talk mode."
 
     def _menu(self, e) -> None:
         m = tk.Menu(self.root, tearoff=0)
-        m.add_command(label=f"Hold {self.hotkey} to dictate" if self.hotkey else "Click Ju to dictate", state="disabled")
+        m.add_command(label=("Talk mode" if self.d.mode == "talk" else "Typing mode")
+                      + (f": hold {self.hotkey}" if self.hotkey else ": click Ju"), state="disabled")
         if self.on_open:
             m.add_command(label="Open JuSpeakUp", command=self.on_open)
         if self.d.asker is not None:
             if self.d.state == "speaking":
                 m.add_command(label="Stop talking", command=self.d.asker.stop)
-            m.add_command(label='Ask Ju a question (or start with "Ju, ...")', command=self._ask)
+            other = "type" if self.d.mode == "talk" else "talk"
+            m.add_command(label=f"Switch to {'typing' if other == 'type' else 'talk'} mode (or double-click Ju)",
+                          command=lambda: self.d.set_mode(other))
+            if self.d.mode == "type":
+                m.add_command(label="Ask Ju one question", command=self._ask)
         m.add_separator()
         m.add_command(label="Undo last dictation", command=lambda: self._later(self.d.undo_last))
         again = tk.Menu(m, tearoff=0)
@@ -303,9 +339,7 @@ class Bubble:
 
     def _show_tip(self) -> None:
         self._hide_tip()
-        msg = self.d.message or self.d.state
-        if self.hotkey and self.d.state == "idle":
-            msg = f"{msg} · click me or hold {self.hotkey}"
+        msg = self._mode_line() if self.d.state == "idle" else (self.d.message or self.d.state)
         self.tip = tk.Toplevel(self.root)
         self.tip.overrideredirect(True)
         self.tip.attributes("-topmost", True)
@@ -327,7 +361,7 @@ class Bubble:
         level = getattr(self.d.recorder, "level", 0.0) if self.d.state == "recording" else 0.0
         if self.d.state == "speaking" and self.d.asker is not None:
             level = self.d.asker.level
-        frame = _for_window(draw_ju(self._face(), level, t))
+        frame = _for_window(draw_ju(self._face(), level, t, talk=self.d.mode == "talk"))
         self.photo = ImageTk.PhotoImage(frame)
         self.c.itemconfig(self.item, image=self.photo)
         self._update_preview()

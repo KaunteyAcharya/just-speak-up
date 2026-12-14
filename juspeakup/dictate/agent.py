@@ -6,6 +6,7 @@ floating bubble, speak, release: the text appears where the cursor is.
 
 from __future__ import annotations
 
+import logging
 import queue
 import sys
 import threading
@@ -19,6 +20,8 @@ import numpy as np
 from juspeakup.audio.io import SAMPLE_RATE
 from juspeakup.dictate import extras
 from juspeakup.dictate.cleanup import clean
+
+log = logging.getLogger("juspeakup.dictate")
 
 
 class Recorder:
@@ -163,8 +166,10 @@ class Dictator:
     app_probe: Callable[[], tuple[str, str]] = extras.foreground_app
     partial: str = ""  # live words so far
     history: deque = field(default_factory=lambda: deque(maxlen=10))  # last typed texts, newest first
-    asker: object | None = None  # askju.Asker: "Ju, ..." questions are answered out loud
-    ask_next: bool = False  # the next utterance is a question even without "Ju, ..."
+    asker: object | None = None  # askju.Asker: answers questions out loud
+    ask_next: bool = False  # the next utterance is a question (menu: "Ask Ju a question")
+    mode: str = "type"  # "type": type what you say; "talk": every utterance is a question for Ju
+    on_mode: Callable[[str], None] | None = None  # saves the mode
 
     def __post_init__(self) -> None:
         self.engine = None
@@ -257,6 +262,17 @@ class Dictator:
             if self.state == "recording":
                 self._set("idle" if self.engine else "loading", "Cancelled")
 
+    def set_mode(self, mode: str) -> None:
+        self.mode = "talk" if mode == "talk" and self.asker is not None else "type"
+        if self.state == "speaking" and self.asker is not None:
+            self.asker.stop()
+        if self.on_mode:
+            try:
+                self.on_mode(self.mode)
+            except Exception:  # noqa: BLE001
+                pass
+        self._set(self.state, "Talk mode: ask me anything" if self.mode == "talk" else "Typing mode")
+
     def toggle(self) -> None:
         if self.state == "speaking" and self.asker is not None:
             self.asker.stop()
@@ -280,6 +296,8 @@ class Dictator:
                 self._set("idle" if self.engine else "error", "Ready")
 
     def _type(self, text: str) -> None:
+        app, title = self.app_probe()
+        log.info("typing %d chars into %s (%s) by %s", len(text), app or "?", title[:60], self.method)
         (self.output or (lambda t: paste_text(t, self.method)))(text)
         self._last_typed, self._last_typed_at = text, time.monotonic()
 
@@ -317,10 +335,9 @@ class Dictator:
         if self.asker is not None:
             from juspeakup.dictate.askju import question_from
 
-            q = question_from(raw) or (raw if self.ask_next else None)
-            self.ask_next = False
-            if q:
-                return self.asker.ask(q, self._set)
+            if self.mode == "talk" or self.ask_next:
+                self.ask_next = False
+                return self.asker.ask(question_from(raw) or raw, self._set)
         self._wait_keys_released()
 
         # "Make this shorter" with text selected: rewrite the selection with the local AI.

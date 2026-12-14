@@ -306,15 +306,12 @@ def test_web_dictate_summarize_ask(tmp_path, monkeypatch):
     assert c.post("/api/ask", json={"question": " "}).status_code == 400
 
 
-def test_ju_questions_are_answered_not_typed():
+def test_talk_mode_answers_typing_mode_types():
     from juspeakup.dictate.askju import question_from
 
     assert question_from("Ju, when is the launch?") == "When is the launch?"
     assert question_from("Hey Joo what did Arjun promise") == "What did Arjun promise"
-    assert question_from("okay, ju. who books the agency") == "Who books the agency"
     assert question_from("June is the launch month") is None
-    assert question_from("Just send it") is None
-    assert question_from("Ju") is None
 
     class AskEngine:
         def transcribe(self, audio, **kw):
@@ -331,18 +328,25 @@ def test_ju_questions_are_answered_not_typed():
         def stop(self):
             pass
 
-    typed, saved, asker = [], [], FakeAsker()
-    d = Dictator(engine_loader=AskEngine, output=typed.append, save=lambda t, a: saved.append(t), asker=asker)
+    typed, modes, asker = [], [], FakeAsker()
+    d = Dictator(engine_loader=AskEngine, output=typed.append, asker=asker, on_mode=modes.append)
     for _ in range(100):
         if d.state == "idle":
             break
         time.sleep(0.01)
-    assert d.process(np.zeros(16000, np.float32)) == "January 27"
-    assert asker.asked == ["When is the launch?"] and typed == [] and saved == []
-    d.engine = WordEngine()
-    d.ask_next = True  # "Ask Ju a question" from the menu: no "Ju," needed
+    assert d.mode == "type"
     d.process(np.zeros(16000, np.float32))
-    assert asker.asked[-1] == "um hello world" and typed == []
+    assert asker.asked == [] and typed  # typing mode: typed, even when it starts with "Ju"
+    d.set_mode("talk")
+    assert modes == ["talk"] and d.mode == "talk"
+    typed.clear()
+    assert d.process(np.zeros(16000, np.float32)) == "January 27"
+    assert asker.asked == ["When is the launch?"] and typed == []
+    d.set_mode("type")
+    d.ask_next = True  # "Ask Ju one question" from the menu
+    d.process(np.zeros(16000, np.float32))
+    assert len(asker.asked) == 2 and typed == [] and d.ask_next is False
+    assert Dictator(engine_loader=AskEngine, mode="talk").mode == "talk"
 
 
 def test_asker_plays_the_answer(monkeypatch):

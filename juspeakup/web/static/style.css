@@ -492,3 +492,15 @@ a { color: var(--accent); }
 .list li.list-head { border: none !important; box-shadow: none !important; background: none !important; padding: 10px 4px 2px; }
 .summary { background: color-mix(in srgb, var(--text) 3%, var(--card-solid)); border: 1px solid var(--line); border-radius: 12px; }
 .summary h4 { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+
+/* Talk to Ju */
+.chat-form .mic { min-width: 42px; touch-action: none; user-select: none; }
+.chat-form .mic.listening { background: var(--rec); border-color: var(--rec); color: #fff; animation: pulse 1s ease-in-out infinite; }
+.speaks-toggle[aria-pressed="true"] { border-color: var(--text); }
+.listen { margin-top: 8px; border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 8px; padding: 3px 10px; font: inherit; font-size: .8rem; font-weight: 550; cursor: pointer; }
+.listen:hover { color: var(--text); }
+.ju-speaking .bubble-text { border-color: var(--accent); }
+.voice-setup { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; max-width: min(560px, 92vw);
+  background: var(--card-solid); border: 1px solid var(--line); padding: 12px 14px; box-shadow: 0 8px 30px rgba(0,0,0,.12); }
+.voice-setup .progress { flex-basis: 100%; }
+@keyframes pulse { 50% { opacity: .75; } }

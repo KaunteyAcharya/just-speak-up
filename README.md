@@ -221,6 +221,15 @@ Re-run it on your machine and your own voice:
 juspeakup eval --clips ./my-clips    # folder of audio files, each with a same-named .txt transcript
 ```
 
+## Talk to Ju
+
+Open **Ask Ju**, then hold the 🎤 button (or the space bar) and ask out loud: *"When did we decide to move the launch?"* Ju answers only from your recordings, says it out loud, and links each answer to the exact moment you said it.
+
+* Ju's voice is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), run on your computer by sherpa-onnx. It's a one-time 360 MB download the first time you turn it on; after that it works offline.
+* **🔊 Ju speaks** reads every answer aloud; **▶ Listen** reads one. Esc stops it. A question you *asked* out loud is always answered out loud.
+* Names from your recordings (Arjun, Priya…) are taught to the voice automatically, and numbers and dates are read as words.
+* Cost: nothing while idle. While Ju talks, the processor works for about half as long as the sentence lasts.
+
 ## Syncing between devices
 
 The vault is plain files, and every file name carries the device id, so any file-sync tool works without conflicts. Point each device's `vault = "..."` at the synced folder; each device builds its own search index locally.
@@ -245,6 +254,7 @@ Everything runs locally, including the AI features: the speech models run inside
 | Silero VAD | MIT | [snakers4/silero-vad](https://github.com/snakers4/silero-vad) |
 | Qwen3-4B-Instruct-2507 (summaries, ask, cleanup; via Ollama) | Apache-2.0 | [Qwen/Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) |
 | nomic-embed-text v1.5 (search by meaning; via Ollama) | Apache-2.0 | [nomic-ai/nomic-embed-text-v1.5](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5) |
+| Kokoro-82M v1.0 (Ju's voice) | Apache-2.0 | [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M); ONNX export [csukuangfj/kokoro-multi-lang-v1_0](https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0) by k2-fsa/sherpa-onnx |
 | LibriSpeech (eval only) | CC-BY-4.0 | [openslr.org/12](https://www.openslr.org/12) |
 
 Models considered and left out:
@@ -260,8 +270,9 @@ Models considered and left out:
 4. ✅ Phone access (local HTTPS, Tailscale, upload fallback)
 5. ✅ Installers, standalone binaries, CI
 6. ✅ Push-to-talk dictation (hotkey + bubble, phone bubble), local AI summaries, ask-your-recordings with citations
-7. Next: automatic language detection (switch to Whisper for Hindi and other languages)
-8. Later: native Android keyboard/bubble for system-wide phone dictation, optional denoising (kept only if it lowers WER)
+7. ✅ Talk to Ju: ask out loud, Ju answers in its own voice (Kokoro, local)
+8. Next: automatic language detection (switch to Whisper for Hindi and other languages)
+9. Later: native Android keyboard/bubble for system-wide phone dictation, optional denoising (kept only if it lowers WER)
 
 ## Third-party notices
 

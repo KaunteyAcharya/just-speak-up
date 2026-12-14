@@ -13,7 +13,7 @@ for pkg in ("sherpa_onnx", "imageio_ffmpeg", "_sounddevice_data", "uvicorn", "fa
     binaries += b
     hiddenimports += h
 datas += collect_data_files("juspeakup", includes=["web/static/*"])
-hiddenimports += ["av", "pynput.keyboard._win32", "pynput.mouse._win32", "pynput.keyboard._darwin", "pynput.mouse._darwin", "pynput.keyboard._xorg", "pynput.mouse._xorg", "juspeakup.dictate.bubble", "juspeakup.engines.sherpa", "juspeakup.engines.whisper", "juspeakup.web.app", "sounddevice"]
+hiddenimports += ["av", "pynput.keyboard._win32", "pynput.mouse._win32", "pynput.keyboard._darwin", "pynput.mouse._darwin", "pynput.keyboard._xorg", "pynput.mouse._xorg", "juspeakup.dictate.bubble", "juspeakup.engines.sherpa", "juspeakup.engines.whisper", "juspeakup.web.app", "juspeakup.ai.voice", "sounddevice"]
 
 EXCLUDES = ["nvidia", "torch", "matplotlib", "IPython", "pytest", "pyarrow", "pandas"]
 a = Analysis(

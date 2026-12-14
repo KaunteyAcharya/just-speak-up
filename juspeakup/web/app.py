@@ -101,6 +101,12 @@ OPEN_PATHS = {"/setup", "/ca.crt", "/static/style.css", "/manifest.webmanifest",
 COOKIE = "vv_key"
 
 
+class SpeakBody(BaseModel):
+    text: str
+    voice: str = ""
+    speed: float = 1.0
+
+
 def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = None, llm=None, on_show=None) -> FastAPI:
     """Build the FastAPI app.
 
@@ -622,6 +628,88 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
                 for i, p in enumerate(a.sources, 1)
             ],
         }
+
+    # ---------- Ju's voice (Kokoro, local) ----------
+    voice_state: dict = {"voice": None, "error": None, "busy": False}
+    voice_lock = threading.Lock()
+
+    def get_voice():
+        from juspeakup.ai import voice as v
+
+        with voice_lock:
+            if voice_state["voice"] is None:
+                ju = v.Voice()
+                texts = []  # teach it the names in your recordings up front
+                for f in vault.json_files()[-2000:]:
+                    try:
+                        texts.append(vault.load(f.stem).text)
+                    except Exception:  # noqa: BLE001
+                        continue
+                ju.learn(texts)
+                voice_state["voice"] = ju
+            return voice_state["voice"]
+
+    def voice_download():
+        from juspeakup.ai import voice as v
+
+        try:
+            v.download()
+            get_voice().say("Hi.")  # load it now, so the first answer is quick
+        except Exception as e:  # noqa: BLE001
+            voice_state["error"] = str(e)
+        finally:
+            voice_state["busy"] = False
+
+    @app.get("/api/voice")
+    def voice_status():
+        from juspeakup.ai import voice as v
+
+        return {
+            "ready": v.is_downloaded(),
+            "busy": voice_state["busy"],
+            "progress": v.download_progress(),
+            "size_mb": v.SIZE_MB,
+            "error": voice_state["error"],
+            "voices": [{"id": k, "name": n} for k, (_, n) in v.VOICES.items()],
+            "default": v.DEFAULT_VOICE,
+        }
+
+    @app.post("/api/voice/setup")
+    def voice_setup():
+        from juspeakup.ai import voice as v
+
+        if not v.is_downloaded() and not voice_state["busy"]:
+            voice_state.update(busy=True, error=None)
+            threading.Thread(target=voice_download, daemon=True).start()
+        return voice_status()
+
+    @app.post("/api/speak")
+    def speak(body: SpeakBody):
+        """One sentence of Ju's answer as a WAV (the page asks sentence by sentence)."""
+        from juspeakup.ai import voice as v
+
+        if not v.is_downloaded():
+            raise HTTPException(409, "Ju's voice isn't downloaded yet.")
+        text = body.text.strip()[:1200]
+        if not text:
+            raise HTTPException(400, "Nothing to say")
+        samples, rate = get_voice().say(text, voice=body.voice or v.DEFAULT_VOICE, speed=min(1.5, max(0.7, body.speed)))
+        return Response(v.to_wav(samples, rate), media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+    @app.post("/api/voice/warm")
+    def voice_warm():
+        """Load Ju's voice in the background (the chat calls this when it opens)."""
+        from juspeakup.ai import voice as v
+
+        if v.is_downloaded() and voice_state["voice"] is None and not voice_state["busy"]:
+            threading.Thread(target=lambda: get_voice().say("Hi."), daemon=True).start()
+        return {"ok": True}
+
+    @app.post("/api/speak/split")
+    def speak_split(body: SpeakBody):
+        from juspeakup.ai import voice as v
+
+        return {"sentences": v.sentences(body.text)}
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

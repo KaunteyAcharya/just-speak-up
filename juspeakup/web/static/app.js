@@ -424,6 +424,7 @@ function renderChat() {
     log.append(ju);
   }
   juMount(view);
+  window.juTalk?.decorate(view, chat.turns);
   log.scrollTop = log.scrollHeight;
   $(".back", view).onclick = () => document.body.classList.remove("show-detail");
   $("#newChat").onclick = () => { chat.turns = []; $("#askQ").focus(); renderChat(); };
@@ -437,6 +438,7 @@ async function askJu(question) {
   if (!question || chat.turns.some((t) => !t.a && !t.err)) return;
   const history = chat.turns.filter((t) => t.a).flatMap((t) => [
     { role: "user", content: t.q }, { role: "assistant", content: t.a.answer }]);
+  window.juTalk?.stop();
   const turn = { q: question, a: null };
   chat.turns.push(turn);
   renderChat();
@@ -447,6 +449,7 @@ async function askJu(question) {
     turn.err = err.message;
   }
   renderChat();
+  window.juTalk?.answered(turn);
 }
 
 $("#askForm").onsubmit = (ev) => {

@@ -224,3 +224,48 @@ def test_only_one_ju():
         assert agent.claim_ju() is False  # a second Ju is refused while the first holds the lock
     finally:
         agent._lock_sock = held
+
+
+# ---------------- Ju's voice ----------------
+
+def test_voice_text_is_speakable():
+    from juspeakup.ai import voice as v
+
+    t = v.for_speech("On 10 December 2026 at 11:00 AM you moved the launch to January 27 [1]. Spend $4,000 on 30 testers (12.5%) by the 3rd.")
+    assert "[1]" not in t
+    assert "the tenth of December twenty twenty six" in t
+    assert "eleven" in t and "January twenty seventh" in t
+    assert "four thousand dollars" in t and "thirty testers" in t
+    assert "twelve point five percent" in t and "the third" in t
+    assert v.number_words(1_250_003) == "one million two hundred fifty thousand three"
+    assert v.ordinal_words(22) == "twenty second"
+
+
+def test_voice_sentences_start_quickly_and_keep_dates_whole():
+    from juspeakup.ai.voice import sentences
+
+    s = sentences("The mobile app launch is on January 27, 2027, and Arjun books the agency [1][2]. Priya redoes the screenshots.")
+    assert s[0] == "The mobile app launch is on January 27, 2027,"
+    assert s[-1] == "Priya redoes the screenshots."
+    assert all(len(x) <= 220 for x in sentences("word, " * 200))
+
+
+def test_names_get_sounds(tmp_path):
+    from juspeakup.ai.voice import ExtraLexicon, name_phones
+
+    assert name_phones("arjun") == ["ˈ", "ɑ", "ɹ", "ʤ", "ʌ", "n"]
+    assert name_phones("priya")[-2:] == ["j", "ə"]
+    lex = ExtraLexicon(tmp_path / "extra.txt")
+    assert lex.missing("Arjun met Priya and the API team", {"met", "and", "the", "team"}) == ["arjun", "priya"]
+    assert lex.add(["arjun", "priya"]) and not lex.add(["arjun"])
+    assert "arjun ˈ ɑ ɹ ʤ ʌ n" in (tmp_path / "extra.txt").read_text(encoding="utf-8")
+
+
+def test_voice_endpoints_before_download(client, monkeypatch):
+    from juspeakup.ai import voice as v
+
+    monkeypatch.setattr(v, "is_downloaded", lambda: False)
+    s = client.get("/api/voice").json()
+    assert s["ready"] is False and s["size_mb"] > 0 and any(x["id"] == "heart" for x in s["voices"])
+    assert client.post("/api/speak", json={"text": "hi"}).status_code == 409
+    assert client.post("/api/speak/split", json={"text": "One. Two."}).json() == {"sentences": ["One.", "Two."]}

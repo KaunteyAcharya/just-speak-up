@@ -329,3 +329,34 @@ def test_home_page_numbers(tmp_path, monkeypatch):
     assert [x["id"] for x in d["latest"]] == ["e1", "e2", "e3", "e4"] and d["latest"][1]["dictation"]
     quiet = home.home_data(es, ai_ok=False, now=now)
     assert quiet["todos"] == [] and quiet["upcoming"] == []  # without the AI: numbers only
+
+
+def test_delete_can_be_undone_and_bulk_cleanup(client):
+    import io
+    import wave
+
+    import numpy as np
+
+    def upload(name):
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+            w.writeframes((np.sin(np.arange(16000) / 5) * 3000).astype("<i2").tobytes())
+        return client.post("/api/transcribe", files={"file": (name, buf.getvalue(), "audio/wav")}).json()["id"]
+
+    a, b, c = upload("a.wav"), upload("b.wav"), upload("c.wav")
+    assert len({a, b, c}) == 3, (a, b, c)
+    client.patch(f"/api/entries/{c}", json={"tags": ["pinned"]})
+    client.delete(f"/api/entries/{a}")
+    assert client.get(f"/api/entries/{a}").status_code == 404
+    assert client.post("/api/entries/restore", json={"ids": [a]}).json()["restored"] == [a]
+    assert client.get(f"/api/entries/{a}").status_code == 200
+
+    st = client.get("/api/storage").json()
+    assert st["entries"] == 3 and st["text_bytes"] > 0
+    dry = client.post("/api/entries/bulk", json={"rule": "today", "action": "delete", "dry_run": True}).json()
+    assert sorted(dry["ids"]) == sorted([a, b]) and dry["done"] is False  # pinned c is kept
+    client.post("/api/entries/bulk", json={"rule": "selected", "ids": [b], "action": "remove_audio"})
+    assert client.get(f"/api/entries/{b}").status_code == 200  # text kept
+    done = client.post("/api/entries/bulk", json={"rule": "today", "action": "delete"}).json()
+    assert done["count"] == 2 and client.get("/api/storage").json()["entries"] == 1

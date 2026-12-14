@@ -119,6 +119,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
 
     cfg = cfg or load_config()
     vault = Vault(cfg.vault_path)
+    vault.empty_trash(older_than_s=24 * 3600)  # deleted entries can be restored for a day
     engine = EngineHolder(cfg, engine_loader)
     engine.start()
     app = FastAPI(title="JuSpeakUp", version=__version__, docs_url="/api/docs", redoc_url=None)
@@ -410,8 +411,62 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
 
     @app.delete("/api/entries/{entry_id}")
     def delete_entry(entry_id: str):
-        vault.delete(resolve(entry_id))
-        return {"deleted": entry_id}
+        eid = resolve(entry_id)
+        vault.trash(eid)  # recoverable for a while: Undo calls /api/entries/restore
+        return {"deleted": eid}
+
+    @app.post("/api/entries/restore")
+    def restore_entries(body: dict):
+        return {"restored": [i for i in body.get("ids", []) if vault.restore(str(i))]}
+
+    def _pick(rule: str, ids: list[str] | None) -> list[str]:
+        """Which entries a clean-up rule covers. Pinned entries are always left alone."""
+        from datetime import datetime, timedelta
+
+        now = datetime.now()
+        out = []
+        for f in vault.json_files():
+            eid = f.stem
+            if ids is not None and eid not in ids:
+                continue
+            try:
+                e = vault.load(eid)
+            except Exception:  # noqa: BLE001
+                continue
+            if "pinned" in e.tags:
+                continue
+            age = now - e.created
+            dictation = "dictation" in e.tags
+            if (rule == "selected"
+                    or (rule == "today" and e.created.date() == now.date())
+                    or (rule == "dictation_week" and dictation and age > timedelta(days=7))
+                    or (rule == "audio_month" and age > timedelta(days=30) and e.has_audio)
+                    or (rule == "all")):
+                out.append(eid)
+        return out
+
+    @app.get("/api/storage")
+    def storage():
+        audio = text = 0
+        for f in vault.json_files():
+            s = vault.size_of(f.stem)
+            audio, text = audio + s["audio"], text + s["text"]
+        return {"entries": len(vault.json_files()), "audio_bytes": audio, "text_bytes": text}
+
+    @app.post("/api/entries/bulk")
+    def bulk(body: dict):
+        """{rule: selected|today|dictation_week|audio_month|all, ids?, action: delete|remove_audio, dry_run?}"""
+        action = body.get("action", "delete")
+        if action not in ("delete", "remove_audio"):
+            raise HTTPException(400, "Unknown action")
+        ids = body.get("ids")
+        chosen = _pick(str(body.get("rule", "selected")), [str(i) for i in ids] if ids is not None else None)
+        sizes = [vault.size_of(i) for i in chosen]
+        freed = sum(s["audio"] + (s["text"] if action == "delete" else 0) for s in sizes)
+        if not body.get("dry_run"):
+            for i in chosen:
+                vault.trash(i) if action == "delete" else vault.remove_audio(i)
+        return {"ids": chosen, "count": len(chosen), "bytes": freed, "done": not body.get("dry_run")}
 
     @app.post("/api/transcribe")
     def transcribe(file: UploadFile = File(...), tags: str = Form(""), title: str = Form(""), recorded: str = Form("")):

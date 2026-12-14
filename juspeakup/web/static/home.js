@@ -73,17 +73,17 @@ async function renderHome() {
     ${stat(t.recordings, "recordings")}${stat(t.asks, "asked Ju")}${stat(d.streak, d.streak === 1 ? "day streak" : "day streak")}
   </div>
 
-  ${d.ai ? `<div class="hgrid two">
+  ${!d.ai ? "" : d.todos.length || d.upcoming.length ? `<div class="hgrid two">
     <div class="hcard"><h2>To-dos Ju heard</h2>${d.todos.length ? `<ul class="hl">${d.todos.map(link).join("")}</ul>`
-      : `<p class="hint">Nothing open from the last two weeks.</p>`}</div>
+      : `<p class="hint">Nothing open.</p>`}</div>
     <div class="hcard"><h2>Coming up</h2>${d.upcoming.length ? `<ul class="hl">${d.upcoming.map(link).join("")}</ul>`
-      : `<p class="hint">No dates in recent summaries.</p>`}</div>
-  </div>` : ""}
+      : `<p class="hint">No dates mentioned.</p>`}</div>
+  </div>` : `<p class="home-quiet">${ic("check")} No open to-dos or dates in the last two weeks.</p>`}
 
   <div class="hgrid three">
     <div class="hcard"><h2>This week <small>${mins(total)} · ${d.week.reduce((a, w) => a + w.count, 0)} recordings</small></h2>
       <div class="bars">${d.week.map((w) => `<div class="bar-col" title="${short(w.day)}: ${mins(w.minutes)}, ${w.count} recordings">
-        <i style="height:${Math.max(4, (w.minutes / maxMin) * 100)}%"></i><span>${new Date(w.day).toLocaleDateString(undefined, { weekday: "narrow" })}</span></div>`).join("")}</div>
+        ${w.minutes && w.minutes === maxMin ? `<em>${mins(w.minutes)}</em>` : ""}<i class="${w.count ? "" : "none"}" style="height:${w.count ? Math.max(6, (w.minutes / maxMin) * 100) : 0}%"></i><span>${new Date(w.day).toLocaleDateString(undefined, { weekday: "narrow" })}</span></div>`).join("")}</div>
     </div>
     <div class="hcard"><h2>You talk about</h2>
       ${d.people.length || d.topics.length ? `<div class="home-chips tight">${[...d.topics, ...d.people].slice(0, 10).map((x) =>
@@ -96,7 +96,7 @@ async function renderHome() {
 
   <div class="hcard">
     <h2>Latest <button class="see-all" data-page-go="recs">All ${d.total} recordings ${ic("arrow-right")}</button></h2>
-    ${d.latest.length ? `<ul class="hl">${d.latest.map((x) => `<li><button class="hl-item plain" data-open="${H(x.id)}"><span>${H(x.title)}</span><small>${x.dictation ? "voice typing · " : ""}${new Date(x.created).toDateString() === new Date().toDateString() ? new Date(x.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : short(x.created)} · ${mins(x.duration / 60)}</small></button></li>`).join("")}</ul>`
+    ${d.latest.length ? `<ul class="hl">${d.latest.map((x) => `<li><button class="hl-item plain" data-open="${H(x.id)}">${ic(x.dictation ? "microphone" : "waveform", "kind")}<span>${H(x.title.split(/(?<=[.!?])\s/)[0])}</span><small>${new Date(x.created).toDateString() === new Date().toDateString() ? new Date(x.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : short(x.created)} · ${mins(x.duration / 60)}</small></button></li>`).join("")}</ul>`
       : `<p class="hint">Nothing recorded yet. Tap Ju on the left, or hold Ctrl+Alt anywhere.</p>`}
   </div>`;
 

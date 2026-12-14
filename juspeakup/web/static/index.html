@@ -6,9 +6,9 @@
   <meta name="color-scheme" content="light dark">
   <title>JuSpeakUp</title>
   <link rel="icon" href="/static/icon.svg">
-  <link rel="stylesheet" href="/static/style.css?v=1.15">
-  <script src="/static/icons.js?v=1.15"></script>
-  <script src="/static/ju.js?v=1.15"></script>
+  <link rel="stylesheet" href="/static/style.css?v=1.17">
+  <script src="/static/icons.js?v=1.17"></script>
+  <script src="/static/ju.js?v=1.17"></script>
 </head>
 <body>
   <div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -61,7 +61,10 @@
     </section>
 
     <section class="listcol" aria-label="Your recordings">
-      <div class="listcol-head"><h2>Recordings</h2><span id="listCount" class="hint"></span></div>
+      <div class="listcol-head"><h2>Recordings</h2><span id="listCount" class="hint"></span>
+        <span class="listcol-tools"><button class="mini" id="selectBtn">Select</button><button class="mini" id="cleanBtn">Clean up</button></span></div>
+      <div id="selBar" class="sel-bar" hidden><b id="selN">0 selected</b><button class="mini" id="selAll">All</button>
+        <span class="sel-actions"><button class="mini" id="selAudio" title="Remove the audio, keep the text">Audio only</button><button class="mini danger" id="selDel">Delete</button><button class="mini" id="selDone">Done</button></span></div>
       <ul id="list" class="list" aria-live="polite"></ul>
     </section>
 
@@ -96,11 +99,12 @@
       <button class="btn danger delete">Delete</button>
     </div>
   </template>
-  <script src="/static/app.js?v=1.15"></script>
-  <script src="/static/fun.js?v=1.15"></script>
-  <script src="/static/welcome.js?v=1.15"></script>
-  <script src="/static/talk.js?v=1.15"></script>
-  <script src="/static/tour.js?v=1.15"></script>
-  <script src="/static/home.js?v=1.15"></script>
+  <script src="/static/app.js?v=1.17"></script>
+  <script src="/static/fun.js?v=1.17"></script>
+  <script src="/static/welcome.js?v=1.17"></script>
+  <script src="/static/talk.js?v=1.17"></script>
+  <script src="/static/tour.js?v=1.17"></script>
+  <script src="/static/home.js?v=1.17"></script>
+  <script src="/static/cleanup.js?v=1.17"></script>
 </body>
 </html>

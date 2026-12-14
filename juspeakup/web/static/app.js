@@ -399,12 +399,12 @@ async function openEntry(id, seekTo = null) {
   };
 
   $(".delete", view).onclick = async () => {
-    if (!confirm("Delete this recording and its transcript? This removes the files from your vault.")) return;
     await api(`/api/entries/${encodeURIComponent(e.id)}`, { method: "DELETE" });
     state.selected = null;
     view.innerHTML = `<div class="empty"><p>Deleted.</p></div>`;
     document.body.classList.remove("show-detail");
     refresh();
+    window.undoToast?.("Recording deleted", [e.id]);
   };
   $(".back", view).onclick = () => document.body.classList.remove("show-detail");
 }

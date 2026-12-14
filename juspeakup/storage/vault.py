@@ -250,6 +250,55 @@ class Vault:
         for path in self.paths(entry_id).values():
             path.unlink(missing_ok=True)
 
+    # ---------- trash: deletes that can be undone for a while ----------
+
+    @property
+    def trash_dir(self) -> Path:
+        return self.root / ".trash"
+
+    def trash(self, entry_id: str) -> None:
+        """Move an entry's files to .trash (restore() brings them back; empty_trash() removes them)."""
+        self.trash_dir.mkdir(parents=True, exist_ok=True)
+        for path in self.paths(entry_id).values():
+            if path.exists():
+                target = self.trash_dir / path.name
+                path.replace(target)
+                os.utime(target)  # the trash clock starts now
+
+    def restore(self, entry_id: str) -> bool:
+        back = False
+        for ext, path in self.paths(entry_id).items():
+            t = self.trash_dir / f"{entry_id}.{ext}"
+            if t.exists():
+                path.parent.mkdir(parents=True, exist_ok=True)
+                t.replace(path)
+                back = True
+        return back
+
+    def empty_trash(self, older_than_s: float = 0) -> int:
+        """Delete trashed files (only those trashed more than `older_than_s` seconds ago)."""
+        import time
+
+        n = 0
+        if self.trash_dir.exists():
+            for f in self.trash_dir.iterdir():
+                if time.time() - f.stat().st_mtime >= older_than_s:
+                    f.unlink(missing_ok=True)
+                    n += 1
+        return n
+
+    def remove_audio(self, entry_id: str) -> int:
+        """Delete only the audio; the transcript stays searchable. Returns bytes freed."""
+        p = self.paths(entry_id)["opus"]
+        size = p.stat().st_size if p.exists() else 0
+        p.unlink(missing_ok=True)
+        return size
+
+    def size_of(self, entry_id: str) -> dict:
+        p = self.paths(entry_id)
+        s = {ext: (q.stat().st_size if q.exists() else 0) for ext, q in p.items()}
+        return {"audio": s["opus"], "text": s["json"] + s["md"]}
+
     # ---------- read ----------
 
     def load(self, entry_id: str) -> Entry:
@@ -266,6 +315,10 @@ class Vault:
                 raise KeyError("The vault is empty")
             return max(files, key=lambda f: f.stem).stem
         hits = [f.stem for f in files if f.stem.startswith(prefix)]
+        if prefix in hits:  # an exact id wins ("X" vs "X-2", saved in the same second)
+            return prefix
+        if "_" in prefix and _ID_RE.match(prefix):  # a whole id that is gone is not a prefix of another
+            raise KeyError(f"No entry {prefix!r}")
         if len(hits) == 1:
             return hits[0]
         raise KeyError(f"{'No' if not hits else len(hits)} entries match {prefix!r}")

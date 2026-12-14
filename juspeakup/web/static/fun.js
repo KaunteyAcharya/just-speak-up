@@ -95,7 +95,10 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (document.querySelector(".overlay")) { closeOverlay(); return; }
     if (typing) { e.target.blur(); return; }
+    if (document.body.classList.contains("selecting")) { $("#selDone")?.click(); return; }
+    if (document.body.classList.contains("show-detail") && innerWidth <= 800) { document.body.classList.remove("show-detail"); return; }
     document.body.classList.remove("show-detail");
+    if (!document.body.classList.contains("page-home")) window.setPage?.("home");
     return;
   }
   if (typing) return;

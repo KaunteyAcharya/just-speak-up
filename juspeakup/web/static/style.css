@@ -817,3 +817,15 @@ body, button, input, textarea, select { font-family: var(--font-display, var(--f
 /* transcript reads as plain paragraphs; clicking a line still jumps the audio there */
 .segments .ts { display: none; }
 .segments li { grid-template-columns: 1fr !important; }
+
+/* stronger, larger text in the greeting's font; bolder numbers */
+.home { font-size: 1.04rem; }
+.stat b, .tile b { font-weight: 650 !important; color: var(--text); font-size: 1.55rem; }
+.rec-time, .timer, #timer { font-weight: 600 !important; }
+.stat span, .stat small, .tile span, .tile small { font-size: .9rem; font-weight: 600; color: var(--text); opacity: .8; }
+.home h2, .hcard h2 { font-size: .98rem; font-weight: 700; color: var(--text); letter-spacing: 0; text-transform: none; }
+.hcard h2 small, .home-date, .bar-col span, .bar-col em, .hl-item small { font-size: .85rem; font-weight: 600; color: var(--text); opacity: .75; }
+.home-date { color: var(--accent); opacity: 1; }
+.hl-item span, .home-quiet, .chip, .home .chips button, .suggest button { font-weight: 500; }
+.home-quiet { color: var(--text); }
+.hint { font-weight: 500; }

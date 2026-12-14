@@ -2,7 +2,13 @@
 "use strict";
 
 // ---------- appearance ----------
-const COLORS = [["coral", "#ff7a8a"], ["mint", "#4fd1a5"], ["lavender", "#b49bff"], ["sunny", "#ffc145"], ["sky", "#6cc4ff"]];
+// Ju's personalities: each one colours Ju, the floating Ju and the whole interface.
+const COLORS = [["volt", "#c6f432", "Volt", "quick, energetic"], ["ember", "#ffb03a", "Ember", "warm, cosy"],
+  ["tide", "#3ee6d4", "Tide", "calm, focused"], ["bloom", "#ff6fae", "Bloom", "cheerful, playful"],
+  ["nova", "#a98bff", "Nova", "dreamy, curious"], ["flare", "#ff6b4a", "Flare", "bold, loud"]];
+const FONTS = [["grotesk", "Clean", "Segoe UI, system-ui"], ["mono", "Code", "Cascadia Code, Consolas, monospace"],
+  ["tech", "Tech", "Bahnschrift, DIN Alternate, sans-serif"], ["serif", "Editorial", "Georgia, Cambria, serif"],
+  ["rounded", "Friendly", "Fredoka, Nunito, sans-serif"]];
 
 function openOverlay(html, center = false) {
   closeOverlay();
@@ -23,8 +29,10 @@ function openAppearance() {
   const sw = (on, label) => `<button class="switch" role="switch" aria-checked="${on}" aria-label="${label}"></button>`;
   const o = openOverlay(`<div class="panel" role="dialog" aria-label="Appearance">
     <h3><span style="display:flex;gap:10px;align-items:center"><span data-ju></span>Make Ju yours</span><button class="icon-btn" data-close aria-label="Close">✕</button></h3>
-    <div class="row"><span>Ju's colour</span><div class="swatches">${COLORS.map(([n, c]) =>
-      `<button class="swatch${p.color === n ? " on" : ""}" data-color="${n}" style="background:${c}" aria-label="${n}" title="${n}"></button>`).join("")}</div></div>
+    <div class="row col"><span>Ju's personality</span><div class="personas">${COLORS.map(([n, c, name, vibe]) =>
+      `<button class="persona swatch${document.documentElement.dataset.juColor === n ? " on" : ""}" data-color="${n}"><i style="background:${c}"></i><span><b>${name}</b><small>${vibe}</small></span></button>`).join("")}</div></div>
+    <div class="row col"><span>Font</span><div class="fonts">${FONTS.map(([n, name, fam]) =>
+      `<button data-font="${n}" class="${(p.font || "grotesk") === n ? "on" : ""}" style="font-family:${fam}">${name}</button>`).join("")}</div></div>
     <div class="row"><span>Theme</span><div class="seg">${["auto", "light", "dark"].map((t) =>
       `<button data-theme="${t}" class="${p.theme === t ? "on" : ""}">${t[0].toUpperCase() + t.slice(1)}</button>`).join("")}</div></div>
     <div class="row"><span>Bigger text</span>${sw(p.big, "Bigger text")}</div>
@@ -35,6 +43,12 @@ function openAppearance() {
     juSetPref("color", b.dataset.color);
     o.querySelectorAll(".swatch").forEach((x) => x.classList.toggle("on", x === b));
     juReact("happy");
+    // the floating Ju takes the same personality
+    fetch("/api/settings/app", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ju_color: b.dataset.color }) }).catch(() => {});
+  });
+  o.querySelectorAll(".fonts button").forEach((b) => b.onclick = () => {
+    juSetPref("font", b.dataset.font);
+    o.querySelectorAll(".fonts button").forEach((x) => x.classList.toggle("on", x === b));
   });
   o.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
     juSetPref("theme", b.dataset.theme);
@@ -53,7 +67,7 @@ function openAppearance() {
 const SHORTCUTS = [
   ["/", "Search"], ["A", "Ask Ju a question"],
   ["J / K", "Next / previous recording"], ["P", "Pin or unpin the open recording"],
-  ["Esc", "Back / close"], ["T", "Appearance (colours, theme, text size)"], ["?", "This help"],
+  ["Esc", "Back / close"], ["T", "Appearance (Ju's personality, font, theme)"], ["?", "This help"],
 ];
 function openHelp() {
   openOverlay(`<div class="panel help" role="dialog" aria-label="Keyboard shortcuts">

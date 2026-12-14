@@ -5,14 +5,16 @@
 
 // ---------- preferences (colour, theme, text size, contrast, sounds) ----------
 const JU_PREFS_KEY = "ju_prefs";
-const JU_DEFAULTS = { color: "coral", theme: "auto", big: false, contrast: false, sound: true };
+const JU_DEFAULTS = { color: "volt", font: "grotesk", theme: "dark", big: false, contrast: false, sound: true };
 function juPrefs() {
   try { return { ...JU_DEFAULTS, ...JSON.parse(localStorage.getItem(JU_PREFS_KEY) || "{}") }; }
   catch { return { ...JU_DEFAULTS }; }
 }
 function juApplyPrefs(p = juPrefs()) {
   const h = document.documentElement;
-  h.dataset.juColor = p.color;
+  const OLD = { coral: "flare", mint: "tide", lavender: "nova", sunny: "ember", sky: "tide" };
+  h.dataset.juColor = OLD[p.color] || p.color;
+  h.dataset.font = p.font || "grotesk";
   if (p.theme === "auto") delete h.dataset.theme; else h.dataset.theme = p.theme;
   h.classList.toggle("big-text", !!p.big);
   h.classList.toggle("high-contrast", !!p.contrast);

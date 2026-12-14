@@ -35,6 +35,18 @@ BODY = {
     "error": (150, 120, 140),
 }
 TALK_BODY = (150, 128, 255)  # Talk mode: lavender Ju
+# Ju's personalities (chosen in the page's Appearance panel); they colour Ju at rest.
+PERSONALITIES = {
+    "volt": (198, 244, 50), "ember": (255, 176, 58), "tide": (62, 230, 212),
+    "bloom": (255, 111, 174), "nova": (169, 139, 255), "flare": (255, 107, 74),
+}
+
+
+def set_personality(name: str) -> None:
+    """Recolour the floating Ju; takes effect on its next frame."""
+    c = PERSONALITIES.get(name)
+    if c:
+        BODY["idle"] = BODY["speaking"] = c
 
 
 def _no_activate(win: tk.Tk) -> None:

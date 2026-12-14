@@ -293,3 +293,12 @@ def test_voice_speed_setting(client):
     assert s["voice_speed"] == 1.5 and s["voice_name"] == "emma"  # clamped to the fastest allowed
     client.put("/api/settings/app", json={"voice_name": "nobody"})
     assert client.get("/api/settings/app").json()["voice_name"] == "emma"
+
+
+def test_ju_personality_setting(client):
+    client.put("/api/settings/app", json={"ju_color": "ember"})
+    from juspeakup.config import load_config
+
+    assert load_config().ju_color == "ember"
+    client.put("/api/settings/app", json={"ju_color": "rainbow"})  # unknown: ignored
+    assert load_config().ju_color == "ember"

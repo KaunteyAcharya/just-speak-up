@@ -562,3 +562,94 @@ a { color: var(--accent); }
   .sidebar, .listcol { overflow: visible; }
   body.show-detail .listcol { display: none; }
 }
+
+/* =====================================================================
+   Signal (v0.3): near-black, one bright personality colour, mono details.
+   Ju's personality (data-ju-color) sets the colour of Ju AND the interface;
+   data-font picks the type. All fonts are on the computer or bundled here.
+   ===================================================================== */
+:root {
+  --p: #c6f432; --p-ink: #4d6600;                      /* Volt, the default */
+  --mono: "Cascadia Code", "Cascadia Mono", "SF Mono", Consolas, "JetBrains Mono", Menlo, monospace;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", Roboto, Arial, sans-serif;
+  --bg: #f3f4f1; --bg2: #f3f4f1; --card: #ffffff; --card-solid: #ffffff;
+  --text: #0b0d0c; --muted: #6a726c; --line: #dde1da;
+  --accent: var(--p-ink); --accent2: var(--p-ink); --ju: var(--p); --on-p: #0b0d0c;
+  --rec: #ff3b5c; --hl: color-mix(in srgb, var(--p) 45%, transparent);
+  --radius: 10px; --shadow: none;
+}
+:root[data-theme="dark"], :root:not([data-theme]) {
+  --bg: #0b0d0c; --bg2: #0b0d0c; --card: #121513; --card-solid: #121513;
+  --text: #e8ede9; --muted: #7d877f; --line: #232825;
+  --accent: var(--p); --accent2: var(--p);
+  --hl: color-mix(in srgb, var(--p) 28%, transparent);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) { --bg: #f3f4f1; --bg2: #f3f4f1; --card: #fff; --card-solid: #fff; --text: #0b0d0c; --muted: #6a726c; --line: #dde1da; --accent: var(--p-ink); --accent2: var(--p-ink); --hl: color-mix(in srgb, var(--p) 45%, transparent); }
+}
+/* Ju's personalities */
+:root[data-ju-color="volt"]  { --p: #c6f432; --p-ink: #4d6600; }
+:root[data-ju-color="ember"] { --p: #ffb03a; --p-ink: #8a4b00; }
+:root[data-ju-color="tide"]  { --p: #3ee6d4; --p-ink: #006b62; }
+:root[data-ju-color="bloom"] { --p: #ff6fae; --p-ink: #a3105a; }
+:root[data-ju-color="nova"]  { --p: #a98bff; --p-ink: #5a33d6; }
+:root[data-ju-color="flare"] { --p: #ff6b4a; --p-ink: #b02a0c; }
+/* fonts */
+:root[data-font="mono"]    { --font: var(--mono); --font-display: var(--mono); }
+:root[data-font="tech"]    { --font: Bahnschrift, "DIN Alternate", "Segoe UI", system-ui, sans-serif; --font-display: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; }
+:root[data-font="serif"]   { --font: "Segoe UI", system-ui, sans-serif; --font-display: Georgia, Cambria, "Iowan Old Style", "Times New Roman", serif; }
+:root[data-font="rounded"] { --font: "Nunito", system-ui, sans-serif; --font-display: "Fredoka", "Nunito", sans-serif; }
+:root, body, button, input, select, textarea { font-family: var(--font); }
+h1, h2, h3, h4, .title, .brand, .detail h2 { font-family: var(--font-display); letter-spacing: -.01em; }
+:root[data-font="mono"] h1, :root[data-font="mono"] h2, :root[data-font="mono"] h3 { letter-spacing: -.02em; }
+
+body { background: var(--bg); }
+.card, .detail, .panel { background: var(--card); border: 1px solid var(--line); box-shadow: none; }
+.topbar { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.brand { font-weight: 600; }
+
+/* buttons: the personality colour, dark text */
+.btn.primary, .seg button.on, .consent-actions .btn.primary { background: var(--p); border-color: var(--p); color: var(--on-p); }
+.btn { border-radius: 8px; }
+.btn:hover { border-color: var(--p); }
+:focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
+input:focus, textarea:focus, select:focus { border-color: var(--p) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--p) 22%, transparent) !important; }
+::selection { background: color-mix(in srgb, var(--p) 40%, transparent); }
+
+/* mono details: times, durations, headings over lists, hints over cards */
+.when, .list .list-head, .listcol-head .hint, .segments .ts, .rec-time, kbd, .meta, .chip-head {
+  font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.list .list-head { text-transform: lowercase; font-size: .74rem; letter-spacing: .04em; color: var(--muted); }
+.list .list-head span::before { content: "/ "; color: var(--accent); }
+.segments .ts { color: var(--accent); font-weight: 500; font-size: .8rem; }
+.segments .ts::before { content: "["; opacity: .5; } .segments .ts::after { content: "]"; opacity: .5; }
+.rec-time { font-weight: 500; letter-spacing: -.02em; }
+
+/* recordings: thin rows, the open one outlined in the personality colour */
+.list li[data-id] { background: var(--card); border: 1px solid var(--line); border-radius: 8px; box-shadow: none; }
+.list li[data-id]:hover { border-color: color-mix(in srgb, var(--p) 55%, var(--line)); }
+.list li.sel { border-color: var(--p) !important; box-shadow: inset 3px 0 0 var(--p) !important; }
+
+/* Ju: a glow ring in its colour while listening */
+.rec-btn.on .ju, .listening .ju { filter: drop-shadow(0 0 10px color-mix(in srgb, var(--p) 70%, transparent)); }
+.listening .ju, .ju.listening { --ju: var(--p); }
+.rec-btn::before, .rec-btn::after { border-color: var(--p) !important; }
+
+/* chips: one style, the dot shows the kind */
+.chip { border-radius: 6px; background: transparent; border: 1px solid var(--line); }
+
+/* appearance panel */
+.personas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.persona { display: flex; gap: 8px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; text-align: left; }
+.persona i { width: 18px; height: 18px; border-radius: 50%; flex: none; }
+.persona b { display: block; font-weight: 600; font-size: .9rem; }
+.persona small { color: var(--muted); font-size: .75rem; }
+.persona.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.fonts { display: flex; flex-wrap: wrap; gap: 6px; }
+.fonts button { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+.fonts button.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.panel .row.col { flex-direction: column; align-items: stretch; gap: 8px; }
+.persona.swatch { width: auto; height: auto; border-radius: 8px; border-width: 1px; }
+.personas { grid-template-columns: repeat(2, 1fr); }
+.persona small { display: block; white-space: nowrap; }

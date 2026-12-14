@@ -505,8 +505,9 @@ def dictate(
     )
     try:
         if bubble:
-            from juspeakup.dictate.bubble import Bubble
+            from juspeakup.dictate.bubble import Bubble, set_personality
 
+            set_personality(cfg.ju_color)
             Bubble(d, hotkey).run()
         else:
             while True:
@@ -589,9 +590,10 @@ def desktop_app(
     shown.append(win.open)
     if open_browser:
         threading.Timer(1.0, win.open).start()
-    from juspeakup.dictate.bubble import Bubble
+    from juspeakup.dictate.bubble import Bubble, set_personality
 
     try:
+        set_personality(cfg.ju_color)
         Bubble(d, cfg.dictate_hotkey, on_open=win.open).run()
     except KeyboardInterrupt:
         pass

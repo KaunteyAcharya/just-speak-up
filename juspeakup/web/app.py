@@ -500,6 +500,16 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             if body["voice_name"] in v.VOICES:
                 cfg.voice_name = body["voice_name"]
                 set_config_value("voice_name", cfg.voice_name)
+        if "ju_color" in body:
+            if body["ju_color"] in ("volt", "ember", "tide", "bloom", "nova", "flare"):
+                cfg.ju_color = body["ju_color"]
+                set_config_value("ju_color", cfg.ju_color)
+                try:  # recolour the floating Ju when it runs in this process
+                    from juspeakup.dictate import bubble
+
+                    bubble.set_personality(cfg.ju_color)
+                except Exception:  # noqa: BLE001 - no display or no tkinter: the page still changes
+                    pass
         if "user_name" in body:
             cfg.user_name = str(body["user_name"]).strip()[:60]
             set_config_value("user_name", cfg.user_name)

@@ -96,7 +96,7 @@ async function renderHome() {
 
   <div class="hcard">
     <h2>Latest <button class="see-all" data-page-go="recs">All ${d.total} recordings ${ic("arrow-right")}</button></h2>
-    ${d.latest.length ? `<ul class="hl">${d.latest.map((x) => `<li><button class="hl-item plain" data-open="${H(x.id)}"><span>${H(x.title)}</span><small>${short(x.created)} · ${mins(x.duration / 60)}</small></button></li>`).join("")}</ul>`
+    ${d.latest.length ? `<ul class="hl">${d.latest.map((x) => `<li><button class="hl-item plain" data-open="${H(x.id)}"><span>${H(x.title)}</span><small>${x.dictation ? "voice typing · " : ""}${new Date(x.created).toDateString() === new Date().toDateString() ? new Date(x.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : short(x.created)} · ${mins(x.duration / 60)}</small></button></li>`).join("")}</ul>`
       : `<p class="hint">Nothing recorded yet. Tap Ju on the left, or hold Ctrl+Alt anywhere.</p>`}
   </div>`;
 

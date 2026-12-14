@@ -80,9 +80,10 @@ def home_data(entries, *, ai_ok: bool, now: datetime | None = None) -> dict:
             for m in re.finditer(r"(?<![.!?]\s)(?<!^)\b([A-Z][a-z]{2,})\b", e.text):
                 if m.group(1) not in _STOP:
                     names[m.group(1)] += 1
-        if DICTATION not in e.tags and len(latest) < 3:
-            latest.append({"id": e.id, "title": e.title or (e.text[:60] + ("…" if len(e.text) > 60 else "")),
-                           "created": e.created.isoformat(timespec="seconds"), "duration": e.duration})
+        if len(latest) < 5 and e.text.strip():  # newest first, dictations included
+            latest.append({"id": e.id, "title": e.title or (e.text[:80] + ("…" if len(e.text) > 80 else "")),
+                           "created": e.created.isoformat(timespec="seconds"), "duration": e.duration,
+                           "dictation": DICTATION in e.tags})
         if ai_ok and e.summary and (today - d).days <= 14:
             for done, item in _TODO.findall(e.summary):
                 if done == " " and len(todos) < 8:

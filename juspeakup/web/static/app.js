@@ -206,7 +206,7 @@ async function loadTags() {
   t.className = "btn topics-btn";
   t.innerHTML = `<span>${ic("folders")} Topics and groups</span><span class="hint">${ic("arrow-right")}</span>`;
   t.title = "Browse what your recordings are about";
-  t.onclick = openTopics;
+  t.onclick = () => { window.setPage?.("recs"); openTopics(); };
   box.append(t);
 }
 

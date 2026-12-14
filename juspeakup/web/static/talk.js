@@ -121,7 +121,7 @@ function setSpeaks(on) {
   localStorage.setItem("ju_speaks", on ? "1" : "0");
   document.querySelectorAll(".speaks-toggle").forEach((b) => {
     b.setAttribute("aria-pressed", on);
-    b.textContent = on ? "🔊 Ju speaks" : "🔈 Ju is quiet";
+    b.innerHTML = on ? ic("speaker-high") + " Ju speaks" : ic("speaker-slash") + " Ju is quiet";
   });
   if (!on) stopSpeaking();
 }
@@ -148,7 +148,7 @@ async function startListening(btn) {
         if (r.text) { talk.fromVoice = true; askJu(r.text); }
         else toast?.("I didn't catch that. Hold the button while you talk.");
       } catch (err) { toast?.(err.message); }
-      btn.textContent = "🎤";
+      btn.innerHTML = ic("microphone");
     };
     talkRec.start();
     btn.classList.add("listening");
@@ -185,7 +185,7 @@ window.juTalk = {
       const m = document.createElement("button");
       m.type = "button";
       m.className = "btn mic";
-      m.textContent = "🎤";
+      m.innerHTML = ic("microphone");
       m.title = "Hold to ask out loud";
       form.insertBefore(m, form.querySelector("button"));
       wireMic(m);

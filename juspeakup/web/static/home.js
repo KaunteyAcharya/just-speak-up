@@ -33,7 +33,7 @@ openEntry = (...a) => { setPage("recs"); return _openEntry(...a); };
 $("#q").addEventListener("input", () => { if (document.body.classList.contains("page-home")) setPage("recs"); });
 $("#askForm").addEventListener("submit", () => { const q = $("#askQ").value.trim(); if (q) rememberQuestion(q); setPage("recs"); });
 
-function greeting(name) {
+function homeGreeting(name) {
   const h = new Date().getHours();
   const part = h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   return name ? `${part}, ${name}` : part;
@@ -62,7 +62,7 @@ async function renderHome() {
   box.innerHTML = `
   <div class="home-hero">
     <div class="home-date">${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div>
-    <h1>${H(greeting(me.user_name))}.</h1>
+    <h1>${H(homeGreeting(me.user_name))}.</h1>
     <form class="home-ask" id="homeAsk"><input id="homeQ" placeholder="Ask Ju about anything you said…" autocomplete="off"><button class="btn primary">Ask</button></form>
     <div class="home-chips">${ideas.map((q) => `<button class="chip-q" data-q="${H(q)}">${H(q)}</button>`).join("")}</div>
     ${recent.length ? `<div class="home-recent"><span>Recent</span>${recent.map((q) => `<button data-q="${H(q)}">${H(q)}</button>`).join("")}</div>` : ""}
@@ -95,7 +95,7 @@ async function renderHome() {
   </div>
 
   <div class="hcard">
-    <h2>Latest <button class="see-all" data-page-go="recs">All ${d.total} recordings →</button></h2>
+    <h2>Latest <button class="see-all" data-page-go="recs">All ${d.total} recordings ${ic("arrow-right")}</button></h2>
     ${d.latest.length ? `<ul class="hl">${d.latest.map((x) => `<li><button class="hl-item plain" data-open="${H(x.id)}"><span>${H(x.title)}</span><small>${short(x.created)} · ${mins(x.duration / 60)}</small></button></li>`).join("")}</ul>`
       : `<p class="hint">Nothing recorded yet. Tap Ju on the left, or hold Ctrl+Alt anywhere.</p>`}
   </div>`;

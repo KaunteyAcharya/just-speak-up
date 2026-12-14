@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JuSpeakUp Settings</title>
-  <link rel="stylesheet" href="/static/style.css?v=1.12">
+  <link rel="stylesheet" href="/static/style.css?v=1.14">
   <link rel="icon" href="/static/icon.svg">
   <style>
     .settings { max-width: 760px; margin: 0 auto; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
@@ -19,12 +19,13 @@
     .bar { display: flex; gap: 10px; align-items: center; }
     @media (max-width: 640px) { .snip { grid-template-columns: 1fr; } .tips { grid-template-columns: 1fr; } }
   </style>
-  <script src="/static/ju.js?v=1.12"></script>
+  <script src="/static/icons.js?v=1.14"></script>
+  <script src="/static/ju.js?v=1.14"></script>
 </head>
 <body>
   <header class="topbar">
     <div style="display:flex;align-items:center;gap:10px">
-      <a href="/" class="back-link" aria-label="Back to JuSpeakUp">← Back</a>
+      <a href="/" class="back-link" aria-label="Back to JuSpeakUp"><i data-ic="arrow-left"></i> Back</a>
       <span class="brand"><span>Settings</span></span>
     </div>
     <span class="brand" aria-hidden="true"><span data-ju></span></span>
@@ -104,7 +105,7 @@
       vn.onchange = () => put({ voice_name: vn.value });
       let playing = null;
       document.getElementById("tryVoice").onclick = async () => {
-        if (!vinfo.ready) { document.getElementById("voiceHint").textContent = "Ju's voice isn't downloaded yet: turn it on from Ask Ju (🔈 Ju is quiet) first."; return; }
+        if (!vinfo.ready) { document.getElementById("voiceHint").textContent = "Ju's voice isn't downloaded yet: turn it on from Ask Ju (Ju is quiet) first."; return; }
         playing?.pause();
         const r = await fetch("/api/speak", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text: "Hi! This is how I sound at this speed. On January 27, Arjun books the testing agency.", voice: vn.value, speed: +vs.value }) });
@@ -126,7 +127,7 @@
     function addSnip(k = "", v = "") {
       const row = document.createElement("div");
       row.className = "snip";
-      row.innerHTML = `<input placeholder="my address"><textarea placeholder="12 Park Street, …"></textarea><button class="btn" title="Remove">✕</button>`;
+      row.innerHTML = `<input placeholder="my address"><textarea placeholder="12 Park Street, …"></textarea><button class="btn" title="Remove">${ic("x")}</button>`;
       row.querySelector("input").value = k;
       row.querySelector("textarea").value = v;
       row.querySelector("button").onclick = () => row.remove();
@@ -148,7 +149,7 @@
       });
       const r = await fetch("/api/settings/dictation", { method: "PUT", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ dictionary: $("#dict").value, snippets }) });
-      $("#msg").textContent = r.ok ? "Saved ✓" : "Could not save";
+      $("#msg").textContent = r.ok ? "Saved" : "Could not save";
       if (r.ok) load();
     };
     load();

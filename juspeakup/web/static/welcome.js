@@ -71,9 +71,9 @@ async function checkUpdate() {
   if (!u.available || localStorage.getItem("ju_skip_version") === u.latest) return;
   const bar = document.createElement("div");
   bar.className = "notice";
-  bar.innerHTML = `<span>✨ JuSpeakUp ${u.latest} is out (you have ${u.current}).</span>
+  bar.innerHTML = `<span>${ic("sparkle")} JuSpeakUp ${u.latest} is out (you have ${u.current}).</span>
     ${u.one_click ? '<button class="btn primary" data-up>Update now</button>' : `<a class="btn" href="${u.url}" target="_blank" rel="noopener">See what's new</a>`}
-    <button class="icon-btn" data-skip aria-label="Not now">✕</button>`;
+    <button class="icon-btn" data-skip aria-label="Not now">${ic("x")}</button>`;
   document.body.append(bar);
   $("[data-skip]", bar).onclick = () => { localStorage.setItem("ju_skip_version", u.latest); bar.remove(); };
   $("[data-up]", bar)?.addEventListener("click", async (e) => {
@@ -87,7 +87,7 @@ async function checkUpdate() {
 
 // ---------------- ask before any download ----------------
 // Nothing optional is downloaded until the person has seen what it is and said yes.
-const FIT = { good: ["✓", "fit-good"], slow: ["!", "fit-slow"], too_heavy: ["✕", "fit-bad"], no_space: ["✕", "fit-bad"] };
+const FIT = { good: [ic("check"), "fit-good"], slow: [ic("warning"), "fit-slow"], too_heavy: [ic("x"), "fit-bad"], no_space: [ic("x"), "fit-bad"] };
 const gb = (mb) => (mb >= 1000 ? (mb / 1024).toFixed(1) + " GB" : mb + " MB");
 
 function askConsent(feature) {
@@ -98,7 +98,7 @@ function askConsent(feature) {
     const [mark, cls] = FIT[f.fit.verdict] || FIT.good;
     const blocked = f.fit.verdict === "no_space";
     const o = openOverlay(`<div class="panel consent" role="dialog" aria-label="${esc(f.title)}">
-      <h3><span>Turn on ${esc(f.title)}?</span><button class="icon-btn" data-close aria-label="Close">✕</button></h3>
+      <h3><span>Turn on ${esc(f.title)}?</span><button class="icon-btn" data-close aria-label="Close">${ic("x")}</button></h3>
       <p>${esc(f.what)} This needs a one-time download.</p>
       <dl class="facts">
         <dt>Model${f.models.length > 1 ? "s" : ""}</dt><dd>${f.models.map((m) => `${esc(m.name)} <span class="hint">(${esc(m.license)}, ${esc(m.by)})</span>`).join("<br>")}</dd>
@@ -106,7 +106,7 @@ function askConsent(feature) {
         <dt>Memory while in use</dt><dd>about ${f.ram_gb} GB${f.gpu ? "; uses a graphics card if there is one" : ""}</dd>
         <dt>Your computer</dt><dd class="${cls}"><b>${mark}</b> ${esc(f.fit.why)}</dd>
       </dl>
-      <p class="private">🔒 It runs only on this computer. Nothing you say or record ever leaves it.</p>
+      <p class="private">${ic("lock-simple")} It runs only on this computer. Nothing you say or record ever leaves it.</p>
       ${f.needs_app ? `<p class="hint">This uses ${esc(f.needs_app)}, a free app. You'll get a link to install it if it's not there yet.</p>` : ""}
       <div class="consent-actions">
         <button class="btn" data-no>Not now</button>
@@ -140,7 +140,7 @@ async function checkAI() {
   if (!form || $("#aiSetupBtn")) return;
   const b = document.createElement("button");
   b.type = "button"; b.id = "aiSetupBtn"; b.className = "ai-setup";
-  b.textContent = "✨ Turn on AI answers and summaries";
+  b.innerHTML = ic("sparkle") + " Turn on AI answers and summaries";
   b.onclick = openAISetup;
   form.after(b);
 }
@@ -150,7 +150,7 @@ async function openAISetup() {
   try { first = await getJSON("/api/ai/setup"); } catch { first = { ok: false, missing: ["x"] }; }
   if (!first.ok && !Object.keys(first.pulls || {}).length && !(await askConsent("ai"))) return;
   const o = openOverlay(`<div class="panel" role="dialog" aria-label="Turn on AI">
-    <h3><span style="display:flex;gap:10px;align-items:center"><span data-ju></span>Give Ju a brain</span><button class="icon-btn" data-close aria-label="Close">✕</button></h3>
+    <h3><span style="display:flex;gap:10px;align-items:center"><span data-ju></span>Give Ju a brain</span><button class="icon-btn" data-close aria-label="Close">${ic("x")}</button></h3>
     <p class="hint">Summaries, topics and "ask your recordings" use a free AI that runs on this computer (Ollama). Nothing is sent anywhere.</p>
     <div id="aiBody"></div>
   </div>`, true);

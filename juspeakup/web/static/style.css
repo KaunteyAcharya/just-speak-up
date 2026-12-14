@@ -757,3 +757,13 @@ body.page-home .home { padding: 0 8px 48px 2px; display: flex; flex-direction: c
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--p); }
 ::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+
+/* Phosphor icons and Fluent emoji */
+.ico.ph { width: 1.1em; height: 1.1em; vertical-align: -0.18em; flex: none; }
+.nav-btn .ico.ph { width: 17px; height: 17px; }
+.icon-btn .ico.ph { width: 16px; height: 16px; }
+.emo { width: 1.25em; height: 1.25em; vertical-align: -0.25em; display: inline-block; }
+.toast { display: flex; align-items: center; gap: 8px; }
+.toast .emo, .toast .ico { width: 20px; height: 20px; }
+.task .ico.ph { color: var(--accent); }
+.fit-good .ico, .fit-slow .ico, .fit-bad .ico { width: 1em; height: 1em; }

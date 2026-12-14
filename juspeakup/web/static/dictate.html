@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JuSpeakUp Dictate</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/static/style.css?v=1.12">
+<link rel="stylesheet" href="/static/style.css?v=1.14">
 <link rel="icon" href="/static/icon.svg">
 <link rel="apple-touch-icon" href="/static/icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,12 +38,13 @@
   #bubble.listening::after { animation:ripple 1.6s ease-out .8s infinite; }
   .hint { text-align:center; }
 </style>
-  <script src="/static/ju.js?v=1.12"></script>
+  <script src="/static/icons.js?v=1.14"></script>
+  <script src="/static/ju.js?v=1.14"></script>
 </head>
 <body>
 <main>
   <div class="bg-blobs" aria-hidden="true"><i></i><i></i><i></i></div>
-  <header><h1><span data-ju></span><b>Dictate</b></h1><a href="/">history →</a></header>
+  <header><h1><span data-ju></span><b>Dictate</b></h1><a href="/">history <i data-ic="arrow-right"></i></a></header>
   <textarea id="out" placeholder="Tap Ju and speak. Text appears here and is copied automatically, ready to paste in any app."></textarea>
   <div class="row">
     <button class="act primary" id="copy">Copy</button>
@@ -83,7 +84,7 @@ function pickMime() {
 async function start() {
   if (rec || busy) return;
   if (!navigator.mediaDevices?.getUserMedia) {
-    status.textContent = "The microphone needs a secure (https) page. Open the 📱 setup page on the computer's site.";
+    status.textContent = "The microphone needs a secure (https) page. Open the Phone setup page on the computer's site.";
     return;
   }
   try {
@@ -166,7 +167,7 @@ async function send() {
     lastAdded = sep + d.text;
     juReact("happy"); juSound("done");
     out.oninput();
-    try { await navigator.clipboard.writeText(out.value); status.textContent = "✓ Copied — paste it anywhere"; }
+    try { await navigator.clipboard.writeText(out.value); status.textContent = "Copied. Paste it anywhere"; }
     catch { status.textContent = "Done — tap Copy to copy it"; }
   } catch (e) { status.textContent = "Error: " + e.message; juReact("confused", 2200); juSound("error"); }
   finally { busy = false; bubble.classList.remove("working"); }
@@ -186,8 +187,8 @@ bubble.addEventListener("pointerup", () => {
 bubble.addEventListener("contextmenu", (e) => e.preventDefault());
 
 $("copy").onclick = async () => {
-  try { await navigator.clipboard.writeText(out.value); status.textContent = "✓ Copied"; }
-  catch { out.select(); document.execCommand("copy"); status.textContent = "✓ Copied"; }
+  try { await navigator.clipboard.writeText(out.value); status.textContent = "Copied"; }
+  catch { out.select(); document.execCommand("copy"); status.textContent = "Copied"; }
 };
 $("share").onclick = () => navigator.share ? navigator.share({ text: out.value }).catch(() => {}) : $("copy").onclick();
 $("clear").onclick = () => { out.value = ""; out.oninput(); status.textContent = ""; };

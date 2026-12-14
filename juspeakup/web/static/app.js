@@ -20,9 +20,9 @@ const clock = (t) => {
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const splitTags = (s) => s.split(",").map((t) => t.trim().replace(/^#/, "")).filter(Boolean);
-function toast(msg, ms = 2600) {
+function toast(msg, ms = 2600, icon = "") {
   const t = document.createElement("div");
-  t.className = "toast"; t.textContent = msg; t.setAttribute("role", "status");
+  t.className = "toast"; t.innerHTML = icon; t.append(msg); t.setAttribute("role", "status");
   document.body.append(t);
   setTimeout(() => t.remove(), ms);
 }
@@ -171,7 +171,7 @@ function listHead(text, pinTarget, ghost = false) {
     li.ondrop = async (e) => {
       e.preventDefault();
       li.classList.remove("drop-ok");
-      try { await addTag(dragId, PIN); savePinOrder([dragId, ...pinOrder().filter((x) => x !== dragId)]); juSound("pop"); toast("Pinned 📌"); refresh(); }
+      try { await addTag(dragId, PIN); savePinOrder([dragId, ...pinOrder().filter((x) => x !== dragId)]); juSound("pop"); toast("Pinned", 2600, ic("push-pin")); refresh(); }
       catch (err) { toast(err.message); }
     };
   }
@@ -197,14 +197,14 @@ async function loadTags() {
   if (state.tag || state.q) {  // one click back to everything
     const c = document.createElement("button");
     c.className = "chip clear-filter";
-    c.innerHTML = `✕ Clear ${state.tag ? "<b>" + esc(tagLabel(state.tag)) + "</b>" : "search"}${state.tag && state.q ? " and search" : ""}`;
+    c.innerHTML = `${ic("x")} Clear ${state.tag ? "<b>" + esc(tagLabel(state.tag)) + "</b>" : "search"}${state.tag && state.q ? " and search" : ""}`;
     c.title = "Show all recordings again";
     c.onclick = () => { state.tag = null; state.q = ""; $("#q").value = ""; loadTags(); loadList(); };
     box.append(c);
   }
   const t = document.createElement("button");
   t.className = "btn topics-btn";
-  t.innerHTML = `<span>🗂 Topics and groups</span><span class="hint">→</span>`;
+  t.innerHTML = `<span>${ic("folders")} Topics and groups</span><span class="hint">${ic("arrow-right")}</span>`;
   t.title = "Browse what your recordings are about";
   t.onclick = openTopics;
   box.append(t);
@@ -215,7 +215,7 @@ async function openTopics() {
   const view = $("#detail");
   document.body.classList.add("show-detail");
   view.innerHTML = `<div class="topics-view">
-      <div class="chat-head"><button class="back icon-btn" aria-label="Back">←</button><h3>Topics and groups</h3></div>
+      <div class="chat-head"><button class="back icon-btn" aria-label="Back">${ic("arrow-left")}</button><h3>Topics and groups</h3></div>
       <p class="hint">Pick one to see only those recordings. To find something specific, just type in the search box.</p>
       <div id="topicGroups"></div></div>`;
   $(".back", view).onclick = () => document.body.classList.remove("show-detail");
@@ -249,7 +249,7 @@ async function openTopics() {
     if (kind === "topic") {
       const f = document.createElement("button");
       f.className = "chip ghost";
-      f.textContent = items.length ? "↻ Find more topics with AI" : "Find topics with AI";
+      f.innerHTML = items.length ? ic("arrows-clockwise") + " Find more topics with AI" : "Find topics with AI";
       f.title = "Let the local AI read recordings that have no topics yet";
       f.onclick = async () => {
         if (window.needAI && !(await window.needAI())) return;
@@ -345,15 +345,15 @@ async function openEntry(id, seekTo = null) {
     } catch (err) { toast(err.message); }
   };
   const sumBox = $(".summary", view), sumBtn = $(".summarize", view);
-  if (e.summary) { sumBox.innerHTML = md(e.summary); sumBox.hidden = false; sumBtn.textContent = "✨ Re-summarize"; }
+  if (e.summary) { sumBox.innerHTML = md(e.summary); sumBox.hidden = false; sumBtn.innerHTML = ic("sparkle") + " Re-summarize"; }
   sumBtn.onclick = async () => {
     if (window.needAI && !(await window.needAI())) return;
     sumBtn.disabled = true; sumBtn.textContent = "Summarizing…";
     try {
       const u = await api(`/api/entries/${encodeURIComponent(e.id)}/summarize`, { method: "POST" });
       sumBox.innerHTML = md(u.summary || "(nothing to summarize)"); sumBox.hidden = false;
-      sumBtn.textContent = "✨ Re-summarize";
-    } catch (err) { toast(err.message, 6000); sumBtn.textContent = "✨ Summarize"; }
+      sumBtn.innerHTML = ic("sparkle") + " Re-summarize";
+    } catch (err) { toast(err.message, 6000); sumBtn.innerHTML = ic("sparkle") + " Summarize"; }
     finally { sumBtn.disabled = false; }
   };
   $(".copy", view).onclick = async () => {
@@ -421,7 +421,7 @@ function md(text, cite) {
     if (li) {
       if (!inList) { html += "<ul>"; inList = true; }
       const task = li[1].match(/^\[( |x)\]\s*(.*)$/i);
-      html += task ? `<li class="task">${task[1].trim() ? "☑" : "☐"} ${inline(task[2])}</li>` : `<li>${inline(li[1])}</li>`;
+      html += task ? `<li class="task">${task[1].trim() ? ic("check-square") : ic("square")} ${inline(task[2])}</li>` : `<li>${inline(li[1])}</li>`;
       continue;
     }
     if (inList) { html += "</ul>"; inList = false; }
@@ -440,7 +440,7 @@ function renderChat() {
   const view = $("#detail");
   document.body.classList.add("show-detail");
   view.innerHTML = `<div class="chat">
-      <div class="chat-head"><button class="back icon-btn" aria-label="Back">←</button><h3>Ask Ju</h3>
+      <div class="chat-head"><button class="back icon-btn" aria-label="Back">${ic("arrow-left")}</button><h3>Ask Ju</h3>
         <button class="btn" id="newChat">New chat</button></div>
       <div class="chat-log"></div>
       <form class="chat-form"><input placeholder="Ask a follow-up…" autocomplete="off"><button class="btn primary">Send</button></form>
@@ -646,7 +646,7 @@ function celebrate(before, after) {
   const hit = MILESTONES.find((m) => before < m && after >= m);
   if (hit) {
     setTimeout(() => { juReact("party", 2600); juSound("done"); }, 300);
-    toast(hit === 1 ? "Your very first recording! 🎉" : `That's ${hit} recordings! 🎉 Ju is proud of you`, 4000);
+    toast(hit === 1 ? "Your very first recording!" : `That's ${hit} recordings! Ju is proud of you`, 4000, emo("party_popper"));
   } else {
     setTimeout(() => juReact("happy"), 300);
     juSound("done");

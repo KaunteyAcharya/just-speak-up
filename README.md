@@ -255,6 +255,8 @@ Everything runs locally, including the AI features: the speech models run inside
 | Qwen3-4B-Instruct-2507 (summaries, ask, cleanup; via Ollama) | Apache-2.0 | [Qwen/Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507) |
 | nomic-embed-text v1.5 (search by meaning; via Ollama) | Apache-2.0 | [nomic-ai/nomic-embed-text-v1.5](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5) |
 | Kokoro-82M v1.0 (Ju's voice) | Apache-2.0 | [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M); ONNX export [csukuangfj/kokoro-multi-lang-v1_0](https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0) by k2-fsa/sherpa-onnx |
+| Phosphor Icons 2.1 (interface icons) | MIT | [phosphor-icons/core](https://github.com/phosphor-icons/core); bundled in `web/static/icons` |
+| Fluent Emoji, flat (a few emoji) | MIT | [microsoft/fluentui-emoji](https://github.com/microsoft/fluentui-emoji); bundled in `web/static/emoji` |
 | LibriSpeech (eval only) | CC-BY-4.0 | [openslr.org/12](https://www.openslr.org/12) |
 
 Models considered and left out:

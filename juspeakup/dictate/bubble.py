@@ -171,9 +171,10 @@ def _for_window(img: Image.Image) -> Image.Image:
 class Bubble:
     """The floating Ju window. Call ``run()`` on the main thread."""
 
-    def __init__(self, dictator, hotkey: str = "") -> None:
+    def __init__(self, dictator, hotkey: str = "", on_open=None) -> None:
         self.d = dictator
         self.hotkey = hotkey
+        self.on_open = on_open  # opens the JuSpeakUp page (desktop app mode)
         self.t0 = time.monotonic()
         self._prev_state, self._state_since, self._happy_until = dictator.state, self.t0, 0.0
         self.root = tk.Tk()
@@ -227,6 +228,8 @@ class Bubble:
     def _menu(self, e) -> None:
         m = tk.Menu(self.root, tearoff=0)
         m.add_command(label=f"Hold {self.hotkey} to dictate" if self.hotkey else "Click Ju to dictate", state="disabled")
+        if self.on_open:
+            m.add_command(label="Open JuSpeakUp", command=self.on_open)
         m.add_separator()
         m.add_command(label="Undo last dictation", command=lambda: self._later(self.d.undo_last))
         again = tk.Menu(m, tearoff=0)
@@ -243,7 +246,7 @@ class Bubble:
         m.add_checkbutton(label="Whisper mode (quiet speech)", variable=self.whisper_var,
                           command=lambda: setattr(self.d, "whisper", self.whisper_var.get()))
         m.add_separator()
-        m.add_command(label="Quit JuSpeakUp dictation", command=self.root.destroy)
+        m.add_command(label="Quit JuSpeakUp" if self.on_open else "Quit JuSpeakUp dictation", command=self.root.destroy)
         m.tk_popup(e.x_root, e.y_root)
 
     def _later(self, fn) -> None:

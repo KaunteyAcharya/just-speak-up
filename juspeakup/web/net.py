@@ -121,7 +121,7 @@ def ensure_ca() -> tuple[Path, Path]:
     d.mkdir(parents=True, exist_ok=True)
     k = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([
-        x509.NameAttribute(NameOID.COMMON_NAME, f"JuSpeakUp local CA ({socket.gethostname()})"),
+        x509.NameAttribute(NameOID.COMMON_NAME, f"JuSpeakUp local CA ({socket.gethostname()[:40]})"),  # max 64 chars
         x509.NameAttribute(NameOID.ORGANIZATION_NAME, "JuSpeakUp (this computer only)"),
     ])
     now = dt.datetime.now(dt.UTC)
@@ -177,7 +177,7 @@ def ensure_server_cert(names: list[str] | None = None) -> tuple[Path, Path]:
     expires = now + dt.timedelta(days=825)
     cert = (
         x509.CertificateBuilder()
-        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, names[0])]))
+        .subject_name(x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, names[0][:64])]))
         .issuer_name(ca.subject).public_key(k.public_key())
         .serial_number(x509.random_serial_number())
         .not_valid_before(now - dt.timedelta(days=1)).not_valid_after(expires)

@@ -151,3 +151,13 @@ def test_m4a_audio_for_iphone(client):
     r = client.get(f"/api/entries/{e['id']}/audio", params={"format": "m4a"})
     assert r.status_code == 200 and r.headers["content-type"] == "audio/mp4"
     assert r.content[4:8] == b"ftyp"
+
+
+def test_long_computer_names_still_get_certificates(tmp_path, monkeypatch):
+    """Macs often have long host names; certificate name fields allow at most 64 characters."""
+    from juspeakup.web import net
+
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path))
+    monkeypatch.setattr(net.socket, "gethostname", lambda: "Kaunteys-MacBook-Pro-with-a-really-long-name-1234567890.local")
+    crt, key = net.ensure_server_cert(["a-very-long-name-" * 5 + ".local", "localhost"])
+    assert crt and key

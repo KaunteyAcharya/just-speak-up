@@ -506,6 +506,83 @@ def dictate(
         pass
 
 
+@app.command("app")
+def desktop_app(
+    open_browser: Annotated[bool, typer.Option("--open/--no-open", help="Open the JuSpeakUp page now.")] = True,
+    port: Annotated[int, typer.Option()] = 8765,
+) -> None:
+    """The desktop app: the JuSpeakUp page plus Ju for dictation, in one program (what the installer runs)."""
+    import threading
+    import webbrowser
+
+    import uvicorn
+
+    from juspeakup.dictate.agent import Dictator, listen_hotkey
+    from juspeakup.engines import load_engine
+    from juspeakup.web import net
+    from juspeakup.web.app import create_app
+
+    cfg = load_config()
+    from juspeakup.paths import config_dir
+
+    marker = config_dir() / "app.url"
+    running = _running_app(marker)
+    if running:  # already open: just show the page (second click on the shortcut)
+        webbrowser.open(running)
+        return
+
+    lock, cache = threading.Lock(), []
+
+    def shared_engine():  # one speech model in memory for the page and for dictation
+        with lock:
+            if not cache:
+                cache.append(load_engine(cfg.engine, hotwords=cfg.hotwords(), language=cfg.language or None, device=cfg.device))
+            return cache[0]
+
+    from juspeakup.ai.llm import LLM
+
+    llm = LLM.from_config(cfg)
+    if not llm.status()["ok"]:
+        llm = None
+    port = _free_port("127.0.0.1", port)
+    url = f"http://localhost:{port}"
+    server = uvicorn.Server(uvicorn.Config(create_app(cfg=cfg, engine_loader=shared_engine, key=net.access_key()),
+                                           host="127.0.0.1", port=port, log_level="warning", log_config=None))
+    threading.Thread(target=server.run, daemon=True).start()
+    marker.write_text(url, encoding="utf-8")
+
+    def saver(tr, audio):
+        _vault(cfg).save(tr, audio=audio if cfg.keep_audio else None, tags=["dictation"])
+
+    d = Dictator(engine_loader=shared_engine, cleanup=cfg.dictate_cleanup if llm or cfg.dictate_cleanup != "llm" else "basic",
+                 method=cfg.dictate_method, save=saver if cfg.dictate_save else None, llm=llm,
+                 live=cfg.dictate_live, whisper=cfg.dictate_whisper)
+    listen_hotkey(cfg.dictate_hotkey, d)
+    if open_browser:
+        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
+    from juspeakup.dictate.bubble import Bubble
+
+    try:
+        Bubble(d, cfg.dictate_hotkey, on_open=lambda: webbrowser.open(url)).run()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.should_exit = True
+        marker.unlink(missing_ok=True)
+
+
+def _running_app(marker) -> str | None:
+    """URL of a JuSpeakUp app that is already running, if any."""
+    import urllib.request
+
+    try:
+        url = marker.read_text(encoding="utf-8").strip()
+        with urllib.request.urlopen(url + "/api/status", timeout=1) as r:
+            return url if r.status == 200 else None
+    except Exception:
+        return None
+
+
 def _llm_or_exit(cfg):
     from juspeakup.ai.llm import LLM
 

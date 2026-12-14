@@ -15,6 +15,7 @@ for pkg in ("sherpa_onnx", "imageio_ffmpeg", "_sounddevice_data", "uvicorn", "fa
 datas += collect_data_files("juspeakup", includes=["web/static/*"])
 hiddenimports += ["av", "pynput.keyboard._win32", "pynput.mouse._win32", "pynput.keyboard._darwin", "pynput.mouse._darwin", "pynput.keyboard._xorg", "pynput.mouse._xorg", "juspeakup.dictate.bubble", "juspeakup.engines.sherpa", "juspeakup.engines.whisper", "juspeakup.web.app", "sounddevice"]
 
+EXCLUDES = ["nvidia", "torch", "matplotlib", "IPython", "pytest", "pyarrow", "pandas"]
 a = Analysis(
     ["entry.py"],
     pathex=["..", "stubs"],
@@ -22,7 +23,7 @@ a = Analysis(
     binaries=binaries,
     hiddenimports=hiddenimports,
     # av: faster-whisper's decoder (JuSpeakUp decodes with ffmpeg); pyarrow: eval only
-    excludes=["nvidia", "torch", "matplotlib", "IPython", "pytest", "pyarrow", "pandas"],
+    excludes=EXCLUDES,
 )
 # Drop the real PyAV (the stub in packaging/stubs is used instead) and the
 # duplicate top-level copy of ctranslate2.dll (the package loads its own copy).
@@ -35,5 +36,10 @@ a.binaries = [b for b in a.binaries if _keep(b)]
 a.datas = [d for d in a.datas if _keep(d)]
 a.pure = [m for m in a.pure if not (m[0] == "av" or m[0].startswith("av.")) or "stubs" in m[1]]
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="juspeakup", console=True, upx=False)
-coll = COLLECT(exe, a.binaries, a.datas, name="juspeakup", upx=False)
+icon = "juspeakup.ico"
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="juspeakup", console=True, upx=False, icon=icon)
+
+# JuSpeakUpApp.exe: the double-click desktop app (no console window). Same files, second launcher.
+b = Analysis(["app_entry.py"], pathex=["..", "stubs"], hiddenimports=hiddenimports, excludes=EXCLUDES)
+gui = EXE(PYZ(a.pure), b.scripts, [], exclude_binaries=True, name="JuSpeakUpApp", console=False, upx=False, icon=icon)
+coll = COLLECT(exe, gui, a.binaries, a.datas, name="juspeakup", upx=False)

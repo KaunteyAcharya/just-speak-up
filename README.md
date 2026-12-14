@@ -12,7 +12,11 @@ Free, fully local speech-to-text with a searchable history of everything you say
 
 ## Install
 
-**Windows** (PowerShell):
+**Windows, the easy way:** download **[JuSpeakUp-Setup.exe](https://github.com/KaunteyAcharya/just-speak-up/releases/latest/download/JuSpeakUp-Setup.exe)**, double-click it, and click Install. No admin rights, no terminal. Ju then lives on your screen: hold **Ctrl+Alt** and speak to type in any app, or right-click Ju → *Open JuSpeakUp* for your recordings. The first start downloads the speech model once (about 650 MB).
+
+> Windows may say *"Windows protected your PC"* because the installer isn't code-signed yet. Click **More info → Run anyway**. The installer is built by GitHub Actions straight from this repository's code.
+
+**Windows** (PowerShell, installs the `juspeakup` command):
 
 ```powershell
 irm https://raw.githubusercontent.com/KaunteyAcharya/just-speak-up/main/install.ps1 | iex

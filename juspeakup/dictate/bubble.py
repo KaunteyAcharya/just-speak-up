@@ -355,11 +355,26 @@ class Bubble:
         self.tip = tk.Toplevel(self.root)
         self.tip.overrideredirect(True)
         self.tip.attributes("-topmost", True)
-        tk.Label(self.tip, text=msg, bg="#2a1638", fg="#fff1ea", padx=10, pady=5,
-                 font=("Segoe UI Semibold", 9)).pack()
+        if self.d.state == "idle":
+            # a coloured mode card: violet = Talk, green = Typing, so it is clear at a glance
+            talk = self.d.mode == "talk"
+            bg, fg = ("#7c5cff", "#ffffff") if talk else ("#1f9d55", "#ffffff")
+            box = tk.Frame(self.tip, bg=bg, padx=16, pady=10)
+            box.pack()
+            tk.Label(box, text=("💬  TALK MODE" if talk else "⌨  TYPING MODE"), bg=bg, fg=fg,
+                     font=("Segoe UI Semibold", 15), anchor="w").pack(fill="x")
+            key = f"Hold {self.hotkey}" if self.hotkey else "Click me"
+            tk.Label(box, text=(f"{key} and ask me anything. I answer out loud." if talk
+                                else f"{key} and I type what you say."),
+                     bg=bg, fg=fg, font=("Segoe UI", 11), anchor="w").pack(fill="x", pady=(2, 0))
+            tk.Label(box, text="Double-click me to switch to " + ("typing" if talk else "talk") + " mode",
+                     bg=bg, fg="#e8e4ff" if talk else "#d6f5e2", font=("Segoe UI", 9), anchor="w").pack(fill="x", pady=(4, 0))
+        else:
+            tk.Label(self.tip, text=msg, bg="#2a1638", fg="#fff1ea", padx=12, pady=7,
+                     font=("Segoe UI Semibold", 11)).pack()
         self.tip.update_idletasks()
-        x = self.root.winfo_x() - self.tip.winfo_width() - 4
-        self.tip.geometry(f"+{max(0, x)}+{self.root.winfo_y() + WIN // 2 - 14}")
+        x = self.root.winfo_x() - self.tip.winfo_width() - 6
+        self.tip.geometry(f"+{max(0, x)}+{self.root.winfo_y() + WIN // 2 - self.tip.winfo_height() // 2}")
 
     def _hide_tip(self) -> None:
         if self.tip is not None:

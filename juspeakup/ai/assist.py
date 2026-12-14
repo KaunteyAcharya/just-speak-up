@@ -149,6 +149,8 @@ def answer(
     tags: list[str] | None = None,
     now: datetime | None = None,
     history: list[dict] | None = None,
+    name: str = "",
+    about: str = "",
 ) -> Answer:
     """Retrieve the best passages and answer from them, with citations.
 
@@ -156,6 +158,8 @@ def answer(
     follow-up questions work.
     """
     history = [m for m in (history or []) if m.get("role") in ("user", "assistant") and m.get("content")]
+    if is_small_talk(question) or name_from(question):
+        return Answer(chat_reply(question, llm, name=name, about=about, now=now, history=history))
     search_q = standalone_question(question, history, llm)
     since, until = time_filter(search_q, now)
     passages = sem.search(search_q, k=k, since=since, until=until, tags=tags)
@@ -177,3 +181,71 @@ def answer(
     text = llm.chat(messages, max_tokens=700)
     cited = sorted({int(n) for n in re.findall(r"\[(\d+)\]", text) if 1 <= int(n) <= len(passages)})
     return Answer(text, passages, cited)
+
+
+# ---------- small talk ----------
+# Greetings, "who are you", "what's my name" and so on don't need your recordings.
+# Ju answers those itself, warmly and briefly, and never makes up anything about
+# your past (that only ever comes from recordings, with sources).
+
+_SMALL_TALK = re.compile(
+    r"^\s*(?:(?:hi|hello|hey|yo|hiya|good\s+(?:morning|afternoon|evening|night)|namaste|thanks?|thank\s+you|"
+    r"bye|goodbye|see\s+you|good\s+job|well\s+done|nice|cool|awesome)\b"
+    r"|.*\b(?:how\s+are\s+you|how'?s\s+it\s+going|what'?s\s+up|what\s+are\s+you\s+(?:doing|up\s+to)|"
+    r"who\s+are\s+you|what\s+are\s+you|what\s+can\s+you\s+do|what\s+is\s+your\s+name|what'?s\s+your\s+name|"
+    r"your\s+name|my\s+name|who\s+am\s+i|do\s+you\s+know\s+me|call\s+me\b|"
+    r"tell\s+me\s+a\s+joke|a\s+joke|make\s+me\s+(?:laugh|smile)|"
+    r"what\s+time\s+is\s+it|what'?s\s+the\s+time|what\s+day\s+is\s+(?:it|today)|what'?s\s+the\s+date|today'?s\s+date|"
+    r"are\s+you\s+(?:there|listening|awake|real|happy|ok|okay)|i\s+love\s+you|you'?re\s+(?:cute|great|awesome|funny))\b)",
+    re.I,
+)
+_NAME = re.compile(r"\b(?:my\s+name\s+is|my\s+name'?s|call\s+me|i'?m\s+called)\s+([A-Za-z][A-Za-z'\-]{1,30}(?:\s+[A-Z][A-Za-z'\-]{1,30})?)", re.I)
+_NOT_NAMES = {"not", "just", "so", "very", "really", "going", "the", "a", "an", "back", "fine", "good", "here"}
+
+JU_SYSTEM = (
+    "You are Ju, a small, friendly, round helper who lives on the user's computer inside JuSpeakUp. "
+    "You turn their speech into text and remember their recordings, all offline on this device. "
+    "Talk like a warm friend: short (one or two sentences), playful, never cheesy, no emojis, no Markdown. "
+    "If asked for a joke, tell exactly one short, clean joke. "
+    "{name_line} Right now: {now}. {about} "
+    "Never claim to remember anything about the user's past or plans: that comes only from their "
+    "recordings, which you search when they ask about them. If they ask about something they said "
+    "or did, tell them to ask you about it directly, like 'Ju, what did I decide about ...'."
+)
+
+
+def is_small_talk(question: str) -> bool:
+    return bool(_SMALL_TALK.match(question or ""))
+
+
+def name_from(text: str) -> str | None:
+    """'my name is Kauntey' -> 'Kauntey'."""
+    m = _NAME.search(text or "")
+    if not m:
+        return None
+    name = m.group(1).strip(" .,'-")
+    if name.split()[0].lower() in _NOT_NAMES:
+        return None
+    return " ".join(w[:1].upper() + w[1:] for w in name.split())
+
+
+def chat_reply(question: str, llm, *, name: str = "", about: str = "", now: datetime | None = None,
+               history: list[dict] | None = None) -> str:
+    now = now or datetime.now()
+    name_line = (f"The user's name is {name}; use it now and then, not every time."
+                 if name else "You don't know the user's name yet; if it fits, ask what you should call them.")
+    system = JU_SYSTEM.format(name_line=name_line, now=now.strftime("%A %d %B %Y, %H:%M"), about=about)
+    messages = [{"role": "system", "content": system}]
+    for m in (history or [])[-4:]:
+        messages.append({"role": m["role"], "content": m["content"][:800]})
+    messages.append({"role": "user", "content": question})
+    return tidy_reply(llm.chat(messages, max_tokens=120))
+
+
+def tidy_reply(text: str, max_sentences: int = 3) -> str:
+    """Ju speaks this: no emojis or Markdown, and short."""
+    t = re.sub(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F]", "", text)
+    t = re.sub(r"[*_`#]+", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    parts = re.split(r"(?<=[.!?])\s+", t)
+    return " ".join(parts[:max_sentences]).strip()

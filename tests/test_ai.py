@@ -365,3 +365,63 @@ def test_asker_plays_the_answer(monkeypatch):
     a.ask("When is the launch?", lambda s, m="": states.append(s))
     assert calls.count("/api/speak") == 2 and len(played) == 2
     assert states == ["working", "speaking"] and a.answer == "The launch is on January 27. Arjun books it."
+
+
+def test_small_talk_and_names():
+    from juspeakup.ai.assist import answer, is_small_talk, name_from
+
+    for q in ["Hi Ju", "Good morning!", "What are you doing?", "Who are you", "What's my name?",
+              "Tell me a joke", "what time is it", "thanks", "How are you doing today?"]:
+        assert is_small_talk(q), q
+    for q in ["When is the launch?", "What did Arjun promise about the budget?", "Hindi words I used"]:
+        assert not is_small_talk(q), q
+    assert name_from("my name is kauntey") == "Kauntey"
+    assert name_from("Ju, call me Kay") == "Kay"
+    assert name_from("my name is not important") is None
+
+    class Chat:
+        def __init__(self):
+            self.msgs = None
+
+        def chat(self, messages, **kw):
+            self.msgs = messages
+            return "Hey Kauntey! Just hanging out at the edge of your screen."
+
+    class NoSearch:
+        def search(self, *a, **k):
+            raise AssertionError("small talk must not search the recordings")
+
+    llm = Chat()
+    a = answer("Hi Ju, what are you doing?", NoSearch(), llm, name="Kauntey", about="The user has 3 recordings saved.")
+    assert a.text.startswith("Hey Kauntey") and a.sources == []
+    assert "Kauntey" in llm.msgs[0]["content"] and "3 recordings" in llm.msgs[0]["content"]
+
+
+def test_ju_remembers_your_name(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from juspeakup.config import Config
+    from juspeakup.web.app import create_app
+
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path))
+
+    class Chat:
+        def chat(self, messages, **kw):
+            return "Nice to meet you!"
+
+        def status(self):
+            return {"ok": True}
+
+    cfg = Config(vault=str(tmp_path / "v"))
+    c = TestClient(create_app(cfg=cfg, engine_loader=WordEngine, llm=Chat()))
+    assert c.post("/api/ask", json={"question": "Ju, my name is Kauntey"}).json()["answer"] == "Nice to meet you!"
+    assert c.get("/api/settings/app").json()["user_name"] == "Kauntey"
+    c.put("/api/settings/app", json={"user_name": "Kay"})
+    assert cfg.user_name == "Kay"
+
+
+def test_ju_replies_are_short_and_plain():
+    from juspeakup.ai.assist import tidy_reply
+
+    t = tidy_reply("Sure! Why did the computer go to *therapy*? Deep issues. Another one? Want more? 😄")
+    assert t == "Sure! Why did the computer go to therapy? Deep issues."

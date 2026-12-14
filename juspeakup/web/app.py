@@ -484,12 +484,15 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
 
     @app.get("/api/settings/app")
     def get_app_settings():
-        return {"check_updates": cfg.check_updates}
+        return {"check_updates": cfg.check_updates, "user_name": cfg.user_name}
 
     @app.put("/api/settings/app")
     def put_app_settings(body: dict):
         from juspeakup.config import set_config_value
 
+        if "user_name" in body:
+            cfg.user_name = str(body["user_name"]).strip()[:60]
+            set_config_value("user_name", cfg.user_name)
         if "check_updates" in body:
             cfg.check_updates = bool(body["check_updates"])
             set_config_value("check_updates", cfg.check_updates)
@@ -612,11 +615,22 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
 
         if not body.question.strip():
             raise HTTPException(400, "Empty question")
+        from juspeakup.ai.assist import name_from
+
+        heard = name_from(body.question)
+        if heard and heard != cfg.user_name:  # "Ju, my name is ..."
+            from juspeakup.config import set_config_value
+
+            cfg.user_name = heard
+            set_config_value("user_name", heard)
+        n = len(vault.json_files())
+        about = (f"The user has {n} recording{'s' if n != 1 else ''} saved. "
+                 f"You're sitting at the edge of their screen; they hold {cfg.dictate_hotkey} to talk to you.")
         try:
             with ai_lock:
                 sem = SemanticIndex(index(), llm)
                 a = answer(body.question, sem, llm, tags=body.tags,
-                           history=[t.model_dump() for t in body.history])
+                           history=[t.model_dump() for t in body.history], name=cfg.user_name, about=about)
         except LLMError as e:
             raise _ai_error(e) from e
         return {

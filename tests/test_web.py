@@ -170,7 +170,7 @@ def test_update_check_and_settings(client, monkeypatch):
     r = client.get("/api/update").json()
     assert r["available"] and r["latest"] == "0.2.0" and r["one_click"] is False
     assert client.post("/api/update").status_code == 400  # only the installed Windows app updates itself
-    assert client.put("/api/settings/app", json={"check_updates": False}).json() == {"check_updates": False}
+    assert client.put("/api/settings/app", json={"check_updates": False}).json()["check_updates"] is False
     assert client.get("/api/update").json() == {"enabled": False, "available": False}
 
 

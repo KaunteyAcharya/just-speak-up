@@ -206,8 +206,13 @@ class Dictator:
             while self.state == "speaking" and time.monotonic() < t_end:
                 time.sleep(0.02)
         with self._lock:
+            if self.state == "working" and self.asker is not None and self.mode == "talk":
+                self._set("working", "Still thinking... one moment")  # a second press shows Ju is busy, not stuck
+                return
             if self.state not in ("idle", "loading") or self.recorder._stream is not None:
                 return
+            if self.asker is not None and (self.mode == "talk" or self.ask_next):
+                self.asker.warm()
             try:
                 self.recorder.start()
             except Exception as e:  # noqa: BLE001

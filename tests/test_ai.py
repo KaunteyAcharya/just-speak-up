@@ -373,6 +373,35 @@ def test_asker_plays_the_answer(monkeypatch):
     assert states == ["working", "speaking"] and a.answer == "The launch is on January 27. Arjun books it."
 
 
+def test_asker_says_a_line_when_the_answer_is_slow(monkeypatch):
+    import time as _t
+
+    from juspeakup.ai.voice import to_wav
+    from juspeakup.dictate import askju
+
+    a = askju.Asker("http://x")
+    a.FILLER_AFTER = 0.05
+    spoken, played = [], []
+
+    def post(path, body, timeout=120):
+        spoken.append(body.get("text"))
+        return to_wav(np.zeros(240, np.float32), 24000)
+
+    def stream(q):  # the model is slow to start
+        _t.sleep(0.4)
+        yield {"t": "It is sunny today."}
+        yield {"done": True}
+
+    monkeypatch.setattr(a, "_post", post)
+    monkeypatch.setattr(a, "_stream", stream)
+    monkeypatch.setattr(a, "_play", played.append)
+    a.ask("Weather?", lambda s, m="": None)
+    assert spoken == [a.CHECKING, "It is sunny today."] and len(played) == 2
+
+    a.cold, spoken[:] = True, []  # not loaded yet: Ju says so straight away
+    a.ask("Weather?", lambda s, m="": None)
+    assert spoken[0] == a.WAKING
+
 def test_small_talk_and_names():
     from juspeakup.ai.assist import answer, is_small_talk, name_from
 

@@ -19,7 +19,7 @@ import numpy as np
 _THINK = re.compile(r"<think>.*?</think>\s*", re.S)
 
 
-KEEP_ALIVE = "30m"  # keep the models loaded between questions; idle models don't use the CPU
+KEEP_ALIVE = "15m"  # unloaded after 15 idle minutes (loading again takes ~40 s); idle models use no CPU
 
 
 class LLMError(RuntimeError):
@@ -137,6 +137,28 @@ class LLM:
 
     def ask(self, system: str, user: str, **kw) -> str:
         return self.chat([{"role": "system", "content": system}, {"role": "user", "content": user}], **kw)
+
+    # ---------- warm-up: loading both models takes ~40 s on a laptop, answering ~3 s ----------
+
+    def loaded(self) -> bool:
+        """Are the answer and search models already in memory? (Ollama only; others: assume yes.)"""
+        if self.provider != "ollama":
+            return True
+        try:
+            with urllib.request.urlopen(self.url + "/api/ps", timeout=3) as r:
+                names = {m["name"].removesuffix(":latest") for m in json.loads(r.read())["models"]}
+            return {self.model.removesuffix(":latest"), self.embed_model.removesuffix(":latest")} <= names
+        except Exception:  # noqa: BLE001
+            return False
+
+    def warm(self) -> None:
+        """Load both models now, with the same settings real questions use (so nothing reloads)."""
+        if self.provider != "ollama":
+            return
+        self.embed(["hello"], query=True)
+        self._post("/api/chat", {"model": self.model, "messages": [{"role": "user", "content": "hi"}],
+                                 "stream": False, "think": False, "keep_alive": KEEP_ALIVE,
+                                 "options": {"num_predict": 1, "num_ctx": self.num_ctx}})
 
     # ---------- embeddings ----------
 

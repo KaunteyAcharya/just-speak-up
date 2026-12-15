@@ -72,6 +72,7 @@ class Asker:
         self.level = 0.0       # 0..1, for Ju's mouth
         self.answer = ""       # shown beside the bubble while Ju talks
         self._stop = threading.Event()
+        self.cold = False      # the AI was not loaded when the user pressed Ju
 
     def _post(self, path: str, body: dict, timeout: float = 120):
         req = urllib.request.Request(self.base + path, data=json.dumps(body).encode(),
@@ -82,6 +83,21 @@ class Asker:
 
     def stop(self) -> None:
         self._stop.set()
+
+    # Said at once when the answer is slow, so Ju never seems stuck.
+    WAKING = "One moment, I'm just waking up. The first question takes a little longer."
+    CHECKING = "Let me check."
+    FILLER_AFTER = 2.5  # seconds without an answer before Ju says it is checking
+
+    def warm(self) -> None:
+        """The user just pressed Ju in talk mode: start loading the AI while they speak."""
+        def go():
+            try:
+                self.cold = not self._post("/api/ai/warm", {}, timeout=5).get("loaded", True)
+            except Exception:  # noqa: BLE001 - only a head start
+                self.cold = False
+        self.cold = False
+        threading.Thread(target=go, daemon=True).start()
 
     def ask(self, question: str, set_state) -> str:
         """Answer `question` out loud. `set_state(state, message)` updates the bubble.
@@ -120,11 +136,14 @@ class Asker:
             except OSError:
                 problem.append("Open JuSpeakUp first, then ask me again.")
             finally:
+                answered.set()
                 sentences.put(None)
 
         def voice_them():
             try:
                 while (x := sentences.get()) is not None:
+                    with gate:
+                        answered.set()
                     said.append(x)
                     self.answer = " ".join(said)
                     wavs.put(None if self._stop.is_set() else self._fetch(x))
@@ -135,11 +154,32 @@ class Asker:
             finally:
                 wavs.put(StopIteration)
 
+        gate = threading.Lock()  # a filler line never cuts into the real answer
+        answered = threading.Event()
+
+        def filler():
+            line = self.WAKING if getattr(self, "cold", False) else self.CHECKING
+            if not getattr(self, "cold", False) and answered.wait(self.FILLER_AFTER):
+                return
+            try:
+                wav = self._fetch(line)
+            except Exception:  # noqa: BLE001
+                return
+            with gate:
+                if not answered.is_set() and not self._stop.is_set():
+                    wavs.put(("filler", wav))
+                    set_state("working", line)
+
         threading.Thread(target=read_answer, daemon=True).start()
         threading.Thread(target=voice_them, daemon=True).start()
+        threading.Thread(target=filler, daemon=True).start()
         try:
             first = True
             while (wav := wavs.get()) is not StopIteration:
+                if isinstance(wav, tuple):  # ("filler", wav): said while the answer is on its way
+                    if not self._stop.is_set():
+                        self._play(wav[1])
+                    continue
                 if first:
                     set_state("speaking", self.answer[:60])
                     first = False

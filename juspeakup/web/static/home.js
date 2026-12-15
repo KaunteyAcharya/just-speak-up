@@ -64,6 +64,7 @@ async function renderHome() {
     <div class="home-date">${new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</div>
     <h1>${H(homeGreeting(me.user_name))}.</h1>
     <form class="home-ask" id="homeAsk"><input id="homeQ" placeholder="Ask Ju about anything you said…" autocomplete="off"><button class="btn primary">Ask</button></form>
+    <p class="ai-rest" id="aiRest" hidden></p>
     <div class="home-chips">${ideas.map((q) => `<button class="chip-q" data-q="${H(q)}">${H(q)}</button>`).join("")}</div>
     ${recent.length ? `<div class="home-recent"><span>Recent</span>${recent.map((q) => `<button data-q="${H(q)}">${H(q)}</button>`).join("")}</div>` : ""}
   </div>
@@ -107,6 +108,7 @@ async function renderHome() {
     setTimeout(() => { const el = $("#aboutSaved", box); if (el) el.textContent = ""; }, 1800);
   };
   $("#homeAsk", box).onsubmit = (e) => { e.preventDefault(); askFromHome($("#homeQ", box).value); };
+  showAIRest();
   box.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => askFromHome(b.dataset.q)));
   box.querySelectorAll("[data-open]").forEach((b) => (b.onclick = () => openEntry(b.dataset.open)));
   box.querySelectorAll("[data-topic]").forEach((b) => (b.onclick = () => openTopicPage(b.dataset.topic)));
@@ -118,3 +120,28 @@ async function renderHome() {
 
 // start on Home, unless the link opens a recording
 setPage(new URLSearchParams(location.search).get("open") ? "recs" : (localStorage.getItem("ju_page") || "home"));
+
+
+// Ju's AI unloads after 15 idle minutes, to keep the computer cool. Say so, so a slow first answer isn't a surprise.
+async function showAIRest() {
+  const el = document.getElementById("aiRest");
+  if (!el) return;
+  try {
+    const s = await api("/api/ai/status");
+    el.hidden = !s.ok || s.loaded;
+    el.innerHTML = `${emo("sleeping_face")}<span>Ju's AI is resting to keep your computer cool (it rests after 15 quiet minutes).
+      The first answer takes about 40 seconds while it wakes up; after that, a few seconds.</span>
+      <button class="mini" id="aiWake">Wake it now</button>`;
+    const b = document.getElementById("aiWake");
+    if (b) b.onclick = async () => {
+      b.disabled = true; b.textContent = "Waking up… about 40 s";
+      await api("/api/ai/warm", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const until = Date.now() + 120000;
+      while (Date.now() < until) {
+        await new Promise((r) => setTimeout(r, 4000));
+        if ((await api("/api/ai/status")).loaded) { el.hidden = true; toast("Ju is awake. Answers now take a few seconds."); return; }
+      }
+      b.disabled = false; b.textContent = "Wake it now";
+    };
+  } catch { el.hidden = true; }
+}

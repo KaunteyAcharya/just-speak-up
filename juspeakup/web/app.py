@@ -155,11 +155,43 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             except Exception:  # noqa: BLE001 - topics are a bonus; never crash the server
                 pass
 
+    indexing = threading.Lock()
+
+    def index_for_ask() -> None:
+        """Embed new recordings now, so a question asked later doesn't wait for it.
+        Only while the AI is already loaded: this never loads a model by itself."""
+        if not indexing.acquire(blocking=False):
+            return
+        try:
+            if llm.loaded():
+                from juspeakup.ai.semantic import SemanticIndex
+
+                SemanticIndex(index(), llm).sync()
+        except Exception:  # noqa: BLE001 - the question will do it instead
+            pass
+        finally:
+            indexing.release()
+
     def queue_topics(eid: str) -> None:
+        threading.Thread(target=index_for_ask, daemon=True).start()
         if cfg.auto_topics:
             topic_jobs.put(eid)
 
     threading.Thread(target=topic_worker, daemon=True).start()
+
+    warming = threading.Lock()
+
+    def warm_ai() -> None:
+        """Load the AI models in the background, once at a time."""
+        if not warming.acquire(blocking=False):
+            return
+        try:
+            if llm.status().get("ok") and not llm.loaded():
+                llm.warm()
+        except Exception:  # noqa: BLE001 - a warm-up is only a head start
+            pass
+        finally:
+            warming.release()
 
     @app.middleware("http")
     async def require_key(request: Request, call_next):
@@ -721,9 +753,19 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         (folder / f"{name}.md").write_text(md, encoding="utf-8")
         return {"markdown": md, "file": str(folder / f"{name}.md")}
 
+    @app.post("/api/ai/warm")
+    def ai_warm():
+        """Ju is about to be asked something: start loading the models now. Says if they were loaded."""
+        was = llm.loaded()
+        if not was:
+            threading.Thread(target=warm_ai, daemon=True).start()
+        return {"loaded": was}
+
     @app.get("/api/ai/status")
     def ai_status():
-        return {"model": llm.model, "embed_model": llm.embed_model, "url": llm.url, **llm.status()}
+        st = llm.status()
+        return {"model": llm.model, "embed_model": llm.embed_model, "url": llm.url, **st,
+                "loaded": bool(st.get("ok")) and llm.loaded()}
 
     def _ai_error(e: Exception) -> HTTPException:
         return HTTPException(503, str(e))

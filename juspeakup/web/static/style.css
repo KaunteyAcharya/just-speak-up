@@ -846,3 +846,9 @@ body, button, input, textarea, select { font-family: var(--font-display, var(--f
 .why.tag { color: var(--accent); border-color: var(--accent); }
 .ti-text { margin: 6px 0 0; cursor: pointer; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ti-text.full { display: block; }
+.ai-rest { margin: 8px 0 0; font-size: .85rem; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ai-rest .mini { margin-left: 4px; }
+.ai-rest { flex-wrap: nowrap; }
+.ai-rest span { flex: 1; }
+.ai-rest .emo { flex: none; }
+.ai-rest .mini { flex: none; }

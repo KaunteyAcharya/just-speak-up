@@ -658,12 +658,12 @@ input:focus, textarea:focus, select:focus { border-color: var(--p) !important; b
 .tour-hole { position: fixed; z-index: 90; border-radius: 12px; pointer-events: none;
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62), 0 0 0 2px var(--p); transition: all .25s ease; }
 .tour-hole.none { left: 50%; top: 50%; width: 0; height: 0; box-shadow: 0 0 0 9999px rgba(0, 0, 0, .62); }
-.tour { position: fixed; z-index: 91; width: 360px; background: var(--card-solid); color: var(--text);
+.ju-tour { position: fixed; z-index: 91; width: 360px; background: var(--card-solid); color: var(--text);
   border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: 0 20px 50px -20px rgba(0,0,0,.6); }
-.tour.center { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px; }
-.tour h3 { margin: 4px 0 6px; font-size: 1.1rem; }
-.tour p { margin: 0 0 14px; line-height: 1.5; color: var(--muted); }
-.tour p b { color: var(--text); }
+.ju-tour.center { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 420px; }
+.ju-tour h3 { margin: 4px 0 6px; font-size: 1.1rem; }
+.ju-tour p { margin: 0 0 14px; line-height: 1.5; color: var(--muted); }
+.ju-tour p b { color: var(--text); }
 .tour-step { font-family: var(--mono); font-size: .75rem; color: var(--accent); }
 .tour-actions { display: flex; justify-content: space-between; gap: 8px; }
 .tour-actions span { display: flex; gap: 8px; }
@@ -852,3 +852,59 @@ body, button, input, textarea, select { font-family: var(--font-display, var(--f
 .ai-rest span { flex: 1; }
 .ai-rest .emo { flex: none; }
 .ai-rest .mini { flex: none; }
+
+/* ================================================================
+   Controls, v2 (design pass with the frontend-design skill).
+   One filled action per area; quiet tinted secondaries; round
+   borderless icon buttons; native-style back; red-text danger;
+   a visible focus ring. Colours and fonts stay the user's choice.
+   ================================================================ */
+:root { --ctl-h: 36px; --ctl-r: 10px; --tint: color-mix(in srgb, var(--text) 6%, transparent); --tint-2: color-mix(in srgb, var(--text) 11%, transparent); }
+
+.btn, .mini, .chip-q, .see-all {
+  border: 0 !important; box-shadow: none !important; transform: none !important;
+  background: var(--tint); color: var(--text); border-radius: var(--ctl-r);
+  font-weight: 600; transition: background .15s, color .15s;
+}
+.btn { min-height: var(--ctl-h); padding: 0 14px; display: inline-flex; align-items: center; gap: 7px; }
+.btn:hover:not(:disabled), .mini:hover:not(:disabled), .chip-q:hover { background: var(--tint-2) !important; }
+.btn.primary, .btn.primary:hover:not(:disabled) { background: var(--p) !important; color: var(--on-p, #111) !important; }
+.btn.primary:hover:not(:disabled) { filter: brightness(.95); }
+.btn.danger, .mini.danger { background: transparent; color: var(--rec) !important; }
+.btn.danger:hover:not(:disabled), .mini.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--rec) 10%, transparent) !important; }
+.btn:disabled, .mini:disabled { opacity: .45; }
+.mini { padding: 4px 10px; border-radius: 8px; font-size: .8rem; }
+
+/* icon buttons and back: round, borderless, clearly clickable */
+.icon-btn {
+  border: 0 !important; background: transparent !important; color: var(--muted);
+  width: var(--ctl-h); height: var(--ctl-h); padding: 0 !important; border-radius: 50% !important;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  transition: background .15s, color .15s;
+}
+.icon-btn:hover { background: var(--tint) !important; color: var(--text); }
+.icon-btn .ico { width: 19px; height: 19px; }
+.chat-head { gap: 6px; border-bottom: 0; padding-bottom: 6px; margin-left: -6px; }
+.chat-head .back { display: inline-flex; }
+.chat-head h3 { font-size: 1.3rem; }
+.back-link { color: var(--text); font-weight: 600; padding: 6px 12px 6px 8px; border-radius: var(--ctl-r); }
+.back-link:hover { background: var(--tint); }
+
+/* links that are actions read as links, without tacked-on arrows */
+.see-all { background: transparent !important; color: var(--accent); padding: 4px 8px; margin-left: auto; font-size: .85rem; }
+.see-all:hover { background: var(--tint) !important; }
+.topics-btn { justify-content: flex-start; width: 100%; }
+
+/* panel headers: title left, close button right, no box */
+.panel h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* keyboard users always see where they are */
+:focus-visible { outline: 2px solid var(--p); outline-offset: 2px; border-radius: 6px; }
+.btn:focus-visible, .icon-btn:focus-visible, .mini:focus-visible { outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+.chat-head .back { color: var(--text); background: var(--tint) !important; }
+.chat-head .back:hover { background: var(--tint-2) !important; }
+.chip-head { text-transform: none !important; letter-spacing: 0 !important; font-size: .9rem; font-weight: 700; color: var(--text); }

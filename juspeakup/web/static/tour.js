@@ -19,7 +19,7 @@ const TOUR_STEPS = [
 ];
 
 function startTour(i = 0) {
-  document.querySelector(".tour")?.remove();
+  document.querySelector(".ju-tour")?.remove();
   document.querySelector(".tour-hole")?.remove();
   if (i >= TOUR_STEPS.length) { localStorage.setItem(TOUR_KEY, "1"); return; }
   const step = TOUR_STEPS[i];
@@ -27,7 +27,7 @@ function startTour(i = 0) {
   const hole = document.createElement("div");
   hole.className = "tour-hole" + (target ? "" : " none");
   const card = document.createElement("div");
-  card.className = "tour";
+  card.className = "ju-tour";
   card.setAttribute("role", "dialog");
   card.innerHTML = `<div class="tour-step">${i + 1} / ${TOUR_STEPS.length}</div>
     <h3>${step.title}</h3><p>${step.text}</p>
@@ -53,10 +53,10 @@ function startTour(i = 0) {
 window.startTour = startTour;
 
 document.addEventListener("keydown", (e) => {
-  if (!document.querySelector(".tour")) return;
+  if (!document.querySelector(".ju-tour")) return;
   if (e.key === "Escape") startTour(TOUR_STEPS.length);
-  if (e.key === "ArrowRight") document.querySelector(".tour [data-next]")?.click();
-  if (e.key === "ArrowLeft") document.querySelector(".tour [data-back]")?.click();
+  if (e.key === "ArrowRight") document.querySelector(".ju-tour [data-next]")?.click();
+  if (e.key === "ArrowLeft") document.querySelector(".ju-tour [data-back]")?.click();
 });
 
 // after the welcome screen (or straight away if it was already seen)

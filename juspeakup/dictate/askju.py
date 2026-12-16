@@ -198,18 +198,23 @@ class Asker:
             return self._say_only(msg, set_state)
         return problem[0] if problem else self.answer[:60]
 
-    NO_VOICE = "Ju's voice is downloading (350 MB, once). Until then I'll show my answers here."
+    NO_VOICE = "Ju's voice isn't on this computer yet. I've opened JuSpeakUp: say yes there to get it (350 MB, once)."
+    on_need_voice = None  # set by the app: opens the page that asks before downloading the voice
 
     def _voice_ready(self) -> bool:
-        """Is Ju's voice on this computer? If not, start fetching it (talk mode needs it)."""
+        """Is Ju's voice on this computer? If not, open the page that offers it (talk mode needs it)."""
         try:
             with urllib.request.urlopen(self.base + "/api/voice", timeout=5) as r:
                 if json.loads(r.read()).get("ready", True):
                     return True
-            self._post("/api/voice/setup", {}, timeout=10)
-            return False
         except Exception:  # noqa: BLE001 - can't tell: try speaking as usual
             return True
+        try:  # nothing is downloaded here: the page asks first
+            if self.on_need_voice:
+                self.on_need_voice()
+        except Exception:  # noqa: BLE001
+            pass
+        return False
 
     def _show_only(self, question: str, set_state) -> str:
         """Write the answer in Ju's card (no voice): kept on screen long enough to read."""

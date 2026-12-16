@@ -580,13 +580,28 @@ def desktop_app(
 
     from juspeakup.dictate.askju import Asker
 
+    wins: list = []  # the app window, once made below
+
+    def on_mode(m):
+        set_config_value("ju_mode", m)
+        from juspeakup.ai import voice as v
+
+        if m == "talk" and not v.is_downloaded() and wins:
+            wins[0].open("/?setup=voice")  # offers the voice; downloads only on "yes"
+
     d = Dictator(engine_loader=shared_engine, cleanup=cfg.dictate_cleanup if llm or cfg.dictate_cleanup != "llm" else "basic",
                  method=cfg.dictate_method, save=saver if cfg.dictate_save else None, llm=llm,
                  live=cfg.dictate_live, whisper=cfg.dictate_whisper, asker=Asker(url),
-                 mode=cfg.ju_mode, on_mode=lambda m: set_config_value("ju_mode", m))
+                 mode=cfg.ju_mode, on_mode=lambda m: on_mode(m))
     _log_to_file()
     listen_hotkey(cfg.dictate_hotkey, d)
     win = _Window(url)
+
+    def offer_voice():  # the page shows what the voice is and downloads it only on "yes"
+        win.open("/?setup=voice")
+
+    d.asker.on_need_voice = offer_voice
+    wins.append(win)
     shown.append(win.open)
     if open_browser:
         threading.Timer(1.0, win.open).start()
@@ -620,24 +635,27 @@ class _Window:
 
     def __init__(self, url: str) -> None:
         self.url, self.proc = url, None
+        self._url = url
 
     def _cmd(self) -> list[str]:
         if getattr(sys, "frozen", False):
-            return [sys.executable, "window", self.url]
-        return [sys.executable, "-m", "juspeakup.cli", "window", self.url]
+            return [sys.executable, "window", self._url]
+        return [sys.executable, "-m", "juspeakup.cli", "window", self._url]
 
-    def open(self) -> None:
+    def open(self, path: str = "") -> None:
         import subprocess
         import webbrowser
 
+        url = self.url + path
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()  # reopen in front
         try:
             import webview  # noqa: F401
 
+            self._url = url
             self.proc = subprocess.Popen(self._cmd())
         except Exception:
-            webbrowser.open(self.url)  # no window support here: use the browser
+            webbrowser.open(url)  # no window support here: use the browser
 
     def close(self) -> None:
         if self.proc and self.proc.poll() is None:

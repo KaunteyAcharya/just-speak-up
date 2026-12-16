@@ -226,3 +226,9 @@ document.addEventListener("keyup", (e) => { if (e.code === "Space" && spaceDown)
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") stopSpeaking(); });
 
 voiceStatus();
+
+// Ju's bubble opens the page with ?setup=voice when talk mode needs the voice: ask, then download on "yes".
+if (new URLSearchParams(location.search).get("setup") === "voice") {
+  history.replaceState(null, "", location.pathname);
+  setTimeout(() => openVoiceSetup(), 600);
+}

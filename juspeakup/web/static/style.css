@@ -959,3 +959,9 @@ body, button, input, textarea, select { font-family: var(--font-display, var(--f
   .hl-item.plain { grid-template-columns: 18px minmax(0, 1fr) auto; }
   .hl-item.plain .len { display: none; }
 }
+
+/* "Back" on Settings and Phone: filled in the chosen Ju colour so it is easy to find */
+.back-link, .back-link:hover { background: var(--p) !important; color: var(--on-p, #111) !important; font-weight: 700;
+  padding: 7px 14px 7px 10px; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.back-link:hover { filter: brightness(.94); }
+.back-link .ico { width: 17px; height: 17px; }

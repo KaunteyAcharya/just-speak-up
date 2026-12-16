@@ -54,14 +54,14 @@ $("#list").addEventListener("click", (e) => {
 $("#selDel").onclick = async () => {
   const r = await post("/api/entries/bulk", { rule: "selected", ids: [...picked], action: "delete" });
   setSelecting(false); refresh();
-  undoToast(`Deleted ${r.count} recording${r.count === 1 ? "" : "s"} (${kb(r.bytes)} freed)` + (r.count < picked.size ? " · pinned ones kept" : ""), r.ids);
+  undoToast(`Deleted ${r.count} recording${r.count === 1 ? "" : "s"} (${kb(r.bytes)} freed)` + (r.count < picked.size ? "; pinned ones kept" : ""), r.ids);
 };
 $("#selAudio").onclick = async () => {
   const dry = await post("/api/entries/bulk", { rule: "selected", ids: [...picked], action: "remove_audio", dry_run: true });
   if (!confirm(`Remove the audio from ${dry.count} recording${dry.count === 1 ? "" : "s"}? The text stays and stays searchable. Frees ${kb(dry.bytes)}. This can't be undone.`)) return;
   const r = await post("/api/entries/bulk", { rule: "selected", ids: [...picked], action: "remove_audio" });
   setSelecting(false); refresh();
-  toast(`Audio removed from ${r.count} · ${kb(r.bytes)} freed`);
+  toast(`Audio removed from ${r.count}, ${kb(r.bytes)} freed`);
 };
 
 // ---------- clean up ----------
@@ -85,7 +85,7 @@ async function openCleanup() {
   for (const row of o.querySelectorAll(".rule")) {
     const { rule, action } = row.dataset;
     const dry = await post("/api/entries/bulk", { rule, action, dry_run: true });
-    row.querySelector(".count").textContent = dry.count ? `${dry.count} recording${dry.count === 1 ? "" : "s"} · frees ${kb(dry.bytes)}` : "Nothing to clean";
+    row.querySelector(".count").textContent = dry.count ? `${dry.count} recording${dry.count === 1 ? "" : "s"}, frees ${kb(dry.bytes)}` : "Nothing to clean";
     const btn = row.querySelector("button");
     btn.disabled = !dry.count;
     btn.onclick = async () => {
@@ -93,8 +93,8 @@ async function openCleanup() {
       if (action === "remove_audio" && !confirm(`Remove the audio from ${dry.count} recordings? The text stays. This can't be undone.`)) return;
       const r = await post("/api/entries/bulk", { rule, action });
       closeOverlay(); refresh();
-      if (action === "delete") undoToast(`Deleted ${r.count} recording${r.count === 1 ? "" : "s"} · ${kb(r.bytes)} freed`, r.ids);
-      else toast(`Audio removed from ${r.count} · ${kb(r.bytes)} freed`);
+      if (action === "delete") undoToast(`Deleted ${r.count} recording${r.count === 1 ? "" : "s"}, ${kb(r.bytes)} freed`, r.ids);
+      else toast(`Audio removed from ${r.count}, ${kb(r.bytes)} freed`);
     };
   }
 }

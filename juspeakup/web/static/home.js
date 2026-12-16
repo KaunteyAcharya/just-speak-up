@@ -81,23 +81,23 @@ async function renderHome() {
       : `<p class="hint">No dates mentioned.</p>`}</div>
   </div>` : `<p class="home-quiet">${ic("check")} No open to-dos or dates in the last two weeks.</p>`}
 
-  <div class="hgrid three">
-    <div class="hcard"><h2>This week <small>${mins(total)} · ${d.week.reduce((a, w) => a + w.count, 0)} recordings</small></h2>
-      <div class="bars">${d.week.map((w) => `<div class="bar-col" title="${short(w.day)}: ${mins(w.minutes)}, ${w.count} recordings">
+  <div class="hgrid three open">
+    <div class="hsec"><h2>This week</h2><p class="sec-sub">${mins(total)} spoken in ${d.week.reduce((a, w) => a + w.count, 0)} recordings</p>
+      <div class="bars">${d.week.map((w) => `<div class="bar-col" title="${short(w.day)}: ${mins(w.minutes)} in ${w.count} recordings">
         ${w.minutes && w.minutes === maxMin ? `<em>${mins(w.minutes)}</em>` : ""}<i class="${w.count ? "" : "none"}" style="height:${w.count ? Math.max(6, (w.minutes / maxMin) * 100) : 0}%"></i><span>${new Date(w.day).toLocaleDateString(undefined, { weekday: "narrow" })}</span></div>`).join("")}</div>
     </div>
-    <div class="hcard"><h2>You talk about</h2>
+    <div class="hsec"><h2>You talk about</h2>
       ${d.people.length || d.topics.length ? `<div class="home-chips tight">${[...d.topics, ...d.people].slice(0, 10).map((x) =>
         `<button class="chip-q" data-topic="${H(x)}">${H(x)}</button>`).join("")}</div>` : `<p class="hint">Topics and people you mention show up here.</p>`}
     </div>
-    <div class="hcard"><h2>About you <small id="aboutSaved"></small></h2>
+    <div class="hsec"><h2>About you <small id="aboutSaved"></small></h2>
       <textarea id="aboutMe" rows="4" maxlength="1500" placeholder="Tell Ju about yourself: age, work, likes, dislikes, how you like answers… Stays on this computer.">${H(me.about_me || "")}</textarea>
     </div>
   </div>
 
   <div class="hcard">
     <h2>Latest <button class="see-all" data-page-go="recs">See all ${d.total}</button></h2>
-    ${d.latest.length ? `<ul class="hl">${d.latest.map((x) => `<li><button class="hl-item plain" data-open="${H(x.id)}">${ic(x.dictation ? "microphone" : "waveform", "kind")}<span>${H(x.title.split(/(?<=[.!?])\s/)[0])}</span><small>${new Date(x.created).toDateString() === new Date().toDateString() ? new Date(x.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : short(x.created)} · ${mins(x.duration / 60)}</small></button></li>`).join("")}</ul>`
+    ${d.latest.length ? `<ul class="hl">${d.latest.map((x) => `<li><button class="hl-item plain" data-open="${H(x.id)}">${ic(x.dictation ? "microphone" : "waveform", "kind")}<span>${H(x.title.split(/(?<=[.!?])\s/)[0])}</span><time>${new Date(x.created).toDateString() === new Date().toDateString() ? new Date(x.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : short(x.created)}</time><span class="len">${mins(x.duration / 60)}</span></button></li>`).join("")}</ul>`
       : `<p class="hint">Nothing recorded yet. Tap Ju on the left, or hold Ctrl+Alt anywhere.</p>`}
   </div>`;
 

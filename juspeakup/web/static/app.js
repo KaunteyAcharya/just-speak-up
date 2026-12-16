@@ -294,7 +294,7 @@ async function openEntry(id, seekTo = null) {
   const special = (t) => t === PIN || t === "topic" || [PROJECT, TOPIC, COLL].some((p) => t.startsWith(p));
   tagsIn.value = (e.tags || []).filter((t) => !special(t)).join(", ");
   $(".meta", view).textContent =
-    `${new Date(e.created).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${new Date(e.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} · ${clock(e.duration)}`;
+    `${new Date(e.created).toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" })}, ${new Date(e.created).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}, ${clock(e.duration)} long`;
   $(".export", view).href = "data:text/markdown;charset=utf-8," + encodeURIComponent(toMarkdown(e));
   $(".export", view).download = `${e.id}.md`;
 
@@ -463,7 +463,7 @@ function renderChat() {
     } else {
       const shown = t.a.sources.filter((x) => !t.a.cited.length || t.a.cited.includes(x.n));
       ju.innerHTML = `<span data-ju></span><div class="bubble-text"><div class="answer-text">${md(t.a.answer, true)}</div>
-        ${shown.length ? `<div class="src-chips">${shown.map((x) => `<a href="#" class="src" data-n="${x.n}" title="${esc(x.text)}">[${x.n}] ${esc(when(x.created))} · ${clock(x.start)}</a>`).join("")}</div>` : ""}</div>`;
+        ${shown.length ? `<div class="src-chips">${shown.map((x) => `<a href="#" class="src" data-n="${x.n}" title="${esc(x.text)}">[${x.n}] ${esc(when(x.created))}, at ${clock(x.start)}</a>`).join("")}</div>` : ""}</div>`;
       const open = (n) => { const x = t.a.sources.find((y) => y.n === n); if (x) openEntry(x.id, x.start); };
       ju.querySelectorAll("a.cite, a.src").forEach((el) => el.onclick = (e) => { e.preventDefault(); open(+el.dataset.n); });
     }

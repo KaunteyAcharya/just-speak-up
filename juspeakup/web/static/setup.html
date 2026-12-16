@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>JuSpeakUp: phone setup</title>
-  <link rel="stylesheet" href="/static/style.css?v=1.27">
-  <script src="/static/icons.js?v=1.27"></script>
-  <script src="/static/ju.js?v=1.27"></script>
+  <link rel="stylesheet" href="/static/style.css?v=1.28">
+  <script src="/static/icons.js?v=1.28"></script>
+  <script src="/static/ju.js?v=1.28"></script>
   <style>
     main { max-width: 680px; margin: 0 auto; padding: 20px; line-height: 1.55; }
     h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; margin-top: 28px; }
@@ -86,7 +86,7 @@
   const show = (urls) => {
     if (!urls.length) { document.getElementById("pairLink").textContent = "No Wi-Fi network found. Is this computer connected to Wi-Fi?"; return; }
     document.getElementById("qr").src = "/api/qr.svg?text=" + encodeURIComponent(urls[0]);
-    document.getElementById("pairLink").textContent = urls.join("  ·  ");
+    document.getElementById("pairLink").textContent = urls.join(" or ");
   };
   document.getElementById("pairBtn").onclick = async (e) => {
     e.target.disabled = true; e.target.textContent = "Starting…";

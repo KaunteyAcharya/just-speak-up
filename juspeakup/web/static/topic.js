@@ -20,7 +20,7 @@ async function openTopicPage(query) {
   const span = items.length ? `${short(items[0].created)} to ${short(items[items.length - 1].created)}` : "";
   view.innerHTML = `<div class="topic-page">
     <div class="chat-head"><button class="back icon-btn" aria-label="Back">${ic("arrow-left")}</button><h3>${esc(query)}</h3></div>
-    <p class="topic-meta">${items.length ? `<b>${items.length}</b> recording${items.length === 1 ? "" : "s"} · ${d.minutes} min · ${span}` : "Nothing found yet."}
+    <p class="topic-meta">${items.length ? `<b>${items.length}</b> recording${items.length === 1 ? "" : "s"}, ${d.minutes} min in all, from ${span}` : "Nothing found yet."}
       ${d.by_meaning ? "" : `<br><span class="hint">AI is off, so this matched by tags and exact words only. Turn on AI to also find recordings that say it differently.</span>`}</p>
     ${items.length ? `<div class="topic-actions">
       <button class="btn primary" id="tSum">${ic("sparkle")} Summarize everything</button>

@@ -908,3 +908,54 @@ body, button, input, textarea, select { font-family: var(--font-display, var(--f
 .chat-head .back { color: var(--text); background: var(--tint) !important; }
 .chat-head .back:hover { background: var(--tint-2) !important; }
 .chip-head { text-transform: none !important; letter-spacing: 0 !important; font-size: .9rem; font-weight: 700; color: var(--text); }
+
+/* ================================================================
+   Layout v2 (frontend-design pass): one standout element per page,
+   fewer boxes, a compact left column, aligned meta instead of dots.
+   ================================================================ */
+
+/* Home: the greeting and Ask are the page; everything else is quieter */
+.home-hero { padding: 18px 0 26px; max-width: 860px; }
+.home-hero h1 { font-size: clamp(2.4rem, 4.2vw, 3.4rem); line-height: 1.05; letter-spacing: -.025em; margin: 6px 0 22px; }
+.home-ask { gap: 10px; }
+.home-ask input { font-size: 1.08rem; min-height: 54px; padding: 0 18px; border-radius: 14px; }
+.home-ask .btn.primary { min-height: 54px; padding: 0 26px; font-size: 1rem; border-radius: 14px; }
+.home-chips { margin-top: 14px; }
+
+/* sections that are not cards: no border, no fill; space and a title do the work */
+.hgrid.open { gap: 36px; margin: 34px 0 30px; }
+.hsec { min-width: 0; }
+.hsec h2 { margin: 0 0 4px !important; }
+.sec-sub { margin: 0 0 14px; color: var(--muted); font-size: .88rem; }
+.hsec h2 + .home-chips, .hsec h2 + p.hint, .hsec h2 + textarea { margin-top: 12px; }
+.hsec textarea { width: 100%; background: var(--tint); border: 0 !important; border-radius: 12px; padding: 12px 14px; resize: vertical; }
+.hsec .bars { margin-top: 6px; }
+
+/* Latest: title, time and length in their own aligned columns */
+.hl-item.plain { display: grid !important; grid-template-columns: 18px minmax(0, 1fr) 7.5em 4.5em; gap: 12px; align-items: baseline; }
+.hl-item.plain span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl-item.plain time, .hl-item.plain .len { font-family: var(--mono); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--muted); text-align: right; font-size: .82rem; }
+
+/* Left column: one recorder card with the file line inside it */
+.recorder { grid-template-columns: auto 1fr; row-gap: 12px; }
+.recorder .tags-input, .recorder .drop { grid-column: 1 / -1; }
+.recorder .drop { flex-direction: row !important; justify-content: flex-start; align-items: center; gap: 10px; text-align: left;
+  border: 0 !important; border-radius: 10px; padding: 10px 12px; background: var(--tint); transform: none !important; }
+.recorder .drop:hover { background: var(--tint-2); }
+.recorder .drop .ico { color: var(--accent); width: 18px; height: 18px; flex: none; }
+.recorder .drop span { font-size: .88rem; color: var(--muted); }
+.recorder .drop strong { font-size: .9rem; color: var(--text); font-weight: 600; }
+.recorder .drop.over { outline: 2px dashed var(--p); background: color-mix(in srgb, var(--p) 14%, transparent); }
+
+/* Ask and Search: one group, not two boxes */
+.finder { display: flex; flex-direction: column; gap: 8px; }
+.finder .ask input, .finder .search input { border: 0 !important; background: var(--tint) !important; border-radius: 12px; box-shadow: none; }
+.finder .ask input:focus, .finder .search input:focus { background: var(--tint-2) !important; outline: 2px solid var(--p); outline-offset: 0; }
+.topics-btn { background: transparent !important; padding: 0 6px !important; min-height: 30px; color: var(--accent); }
+.topics-btn:hover { background: var(--tint) !important; }
+
+@media (max-width: 900px) {
+  .hgrid.open { grid-template-columns: 1fr; gap: 26px; }
+  .hl-item.plain { grid-template-columns: 18px minmax(0, 1fr) auto; }
+  .hl-item.plain .len { display: none; }
+}

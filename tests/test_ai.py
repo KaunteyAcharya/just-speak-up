@@ -514,3 +514,18 @@ def test_topic_summary_drops_copied_placeholder():
             return "<2-4 sentences: what x is>\n\nX is a site.\n\n**Key points**\n- a"
 
     assert summarize_topic("x", [{"created": "2026-12-01T10:00:00", "text": "x talk"}], L()).startswith("X is a site.")
+
+
+def test_asker_without_a_voice_shows_the_answer(monkeypatch):
+    """Talk mode before Ju's voice is downloaded: the answer is shown, and the voice download starts."""
+    from juspeakup.dictate import askju
+
+    a = askju.Asker("http://x")
+    posted, states = [], []
+    monkeypatch.setattr(a, "_voice_ready", lambda: (posted.append("/api/voice/setup"), False)[1])
+    monkeypatch.setattr(a, "_stream", lambda q: iter([{"t": "You said the EXE file "}, {"t": "was ready [2]."}, {"done": True}]))
+    monkeypatch.setattr(askju.time, "time", iter(range(0, 10_000, 100)).__next__)
+    out = a.ask("what about the exe?", lambda s, m: states.append(s))
+    assert out == "You said the EXE file was ready."
+    assert "speaking" in states and "voice is downloading" in a.answer and "[2]" not in a.answer
+    assert posted == ["/api/voice/setup"]

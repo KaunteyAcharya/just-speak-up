@@ -13,6 +13,7 @@ import json
 import queue
 import re
 import threading
+import time
 import urllib.error
 import urllib.request
 import wave
@@ -107,6 +108,8 @@ class Asker:
         """
         self._stop.clear()
         set_state("working", "Thinking...")
+        if not self._voice_ready():  # no voice yet: show the answer instead of going quiet
+            return self._show_only(question, set_state)
         sentences: queue.Queue = queue.Queue()
         wavs: queue.Queue = queue.Queue()
         said: list[str] = []
@@ -194,6 +197,43 @@ class Asker:
                 return msg
             return self._say_only(msg, set_state)
         return problem[0] if problem else self.answer[:60]
+
+    NO_VOICE = "Ju's voice is downloading (350 MB, once). Until then I'll show my answers here."
+
+    def _voice_ready(self) -> bool:
+        """Is Ju's voice on this computer? If not, start fetching it (talk mode needs it)."""
+        try:
+            with urllib.request.urlopen(self.base + "/api/voice", timeout=5) as r:
+                if json.loads(r.read()).get("ready", True):
+                    return True
+            self._post("/api/voice/setup", {}, timeout=10)
+            return False
+        except Exception:  # noqa: BLE001 - can't tell: try speaking as usual
+            return True
+
+    def _show_only(self, question: str, set_state) -> str:
+        """Write the answer in Ju's card (no voice): kept on screen long enough to read."""
+        text, problem = "", ""
+        try:
+            for d in self._stream(question):
+                if self._stop.is_set():
+                    break
+                if d.get("error"):
+                    problem = f"Sorry, I can't answer right now. {d['error']}"
+                    break
+                text += d.get("t", "")
+        except urllib.error.HTTPError as e:
+            problem = f"Sorry, I can't answer right now. {json.loads(e.read() or b'{}').get('detail') or e}"
+        except OSError:
+            return "Open JuSpeakUp first, then ask me again."
+        text = re.sub(r"\s*\[\d+(?:\s*,\s*\d+)*\]", "", text).strip()
+        body = problem or text or "I couldn't find anything about that in your recordings."
+        self.answer = f"{body}\n\n{self.NO_VOICE}"
+        set_state("speaking", body[:60])
+        end = time.time() + min(30.0, 6 + len(self.answer) / 15)  # roughly reading speed
+        while time.time() < end and not self._stop.is_set():
+            time.sleep(0.1)
+        return body[:60]
 
     def _stream(self, question: str):
         """The server's answer as it is written: dicts with "t" (text), then "done"."""

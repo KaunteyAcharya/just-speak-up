@@ -965,3 +965,19 @@ body, button, input, textarea, select { font-family: var(--font-display, var(--f
   padding: 7px 14px 7px 10px; border-radius: 10px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .back-link:hover { filter: brightness(.94); }
 .back-link .ico { width: 17px; height: 17px; }
+
+/* About panel */
+.brand { cursor: pointer; border-radius: 10px; padding: 4px 8px; margin-left: -8px; }
+.brand:hover { background: var(--tint); }
+.panel.about { width: min(640px, 94vw); max-width: 640px; max-height: 86vh; overflow-y: auto; }
+.about-lead { font-size: 1.02rem; margin: 4px 0 6px; }
+.about h4 { margin: 20px 0 8px; font-size: 1rem; }
+.about-t { width: 100%; border-collapse: collapse; }
+.about-t th { text-align: left; vertical-align: top; font-weight: 600; color: var(--muted); padding: 8px 14px 8px 0; width: 11em; font-size: .9rem; }
+.about-t td { padding: 8px 0; border-top: 1px solid var(--line); }
+.about-t tr:first-child td { border-top: 0; }
+.about-t td b { display: block; }
+.about-t td span { color: var(--muted); font-size: .86rem; }
+.about-net { padding-left: 1.2em; display: grid; gap: 8px; margin: 0; }
+.about code { font-size: .85em; word-break: break-all; }
+.about-foot { margin-top: 18px; color: var(--muted); font-size: .85rem; }

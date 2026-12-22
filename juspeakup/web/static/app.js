@@ -35,6 +35,7 @@ async function pollStatus() {
     el.className = "pill " + (s.state === "ready" ? "ready" : s.state === "error" ? "error" : "");
     el.textContent = s.state === "ready" ? "Ready" : s.state === "error" ? "Speech model error" : "Getting ready…";
     el.title = s.state === "error" ? s.error : `Speech model: ${s.engine}\nVault: ${s.vault}`;
+    el.onclick = s.state === "error" ? () => window.openProblem?.() : null;
     if (s.state === "loading") setTimeout(pollStatus, 1500);
   } catch { el.textContent = "offline"; setTimeout(pollStatus, 3000); }
 }
@@ -339,12 +340,12 @@ async function openEntry(id, seekTo = null) {
   saveBtn.onclick = async () => {
     const segments = [...segList.querySelectorAll(".txt")].map((d) => d.textContent);
     try {
-      await api(`/api/entries/${encodeURIComponent(e.id)}`, {
+      const saved = await api(`/api/entries/${encodeURIComponent(e.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title: title.value, tags: [...(e.tags || []).filter(special), ...splitTags(tagsIn.value)], segments: e.segments.length ? segments : null }),
       });
-      toast("Saved");
+      if (saved.learn?.length) window.offerLearn?.(saved.learn); else toast("Saved");
       await refresh();
       openEntry(e.id);
     } catch (err) { toast(err.message); }
@@ -575,6 +576,7 @@ async function startRec() {
     toast("Microphone permission was denied: " + e.message, 5000);
     return;
   }
+  fetch("/api/speech/wake", { method: "POST" }).catch(() => {});  // the model may be resting
   const mime = pickMime();
   rec.mr = new MediaRecorder(rec.stream, mime ? { mimeType: mime } : undefined);
   rec.chunks = [];

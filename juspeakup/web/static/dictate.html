@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>JuSpeakUp Dictate</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/static/style.css?v=1.31">
+<link rel="stylesheet" href="/static/style.css?v=1.32">
 <link rel="icon" href="/static/icon.svg">
 <link rel="apple-touch-icon" href="/static/icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -38,8 +38,8 @@
   #bubble.listening::after { animation:ripple 1.6s ease-out .8s infinite; }
   .hint { text-align:center; }
 </style>
-  <script src="/static/icons.js?v=1.31"></script>
-  <script src="/static/ju.js?v=1.31"></script>
+  <script src="/static/icons.js?v=1.32"></script>
+  <script src="/static/ju.js?v=1.32"></script>
 </head>
 <body>
 <main>
@@ -90,6 +90,7 @@ async function start() {
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   } catch (e) { status.textContent = "Microphone blocked: " + e.message; return; }
+  fetch("/api/speech/wake", { method: "POST" }).catch(() => {});  // the model may be resting
   const mime = pickMime();
   rec = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
   chunks = [];

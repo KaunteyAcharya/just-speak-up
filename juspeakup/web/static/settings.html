@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>JuSpeakUp Settings</title>
-  <link rel="stylesheet" href="/static/style.css?v=1.31">
+  <link rel="stylesheet" href="/static/style.css?v=1.32">
   <link rel="icon" href="/static/icon.svg">
   <style>
     .settings { max-width: 760px; margin: 0 auto; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
@@ -19,8 +19,8 @@
     .bar { display: flex; gap: 10px; align-items: center; }
     @media (max-width: 640px) { .snip { grid-template-columns: 1fr; } .tips { grid-template-columns: 1fr; } }
   </style>
-  <script src="/static/icons.js?v=1.31"></script>
-  <script src="/static/ju.js?v=1.31"></script>
+  <script src="/static/icons.js?v=1.32"></script>
+  <script src="/static/ju.js?v=1.32"></script>
 </head>
 <body>
   <header class="topbar">
@@ -84,6 +84,12 @@
       <label class="row-switch"><input type="checkbox" id="checkUpdates"> Tell me when a new version of JuSpeakUp is out</label>
       <p class="hint">Once a day JuSpeakUp asks GitHub for the newest version number. Nothing about you or your recordings is sent.</p>
       <p class="hint" id="verLine"></p>
+      <button class="btn" id="checkNow">Check now</button>
+    </section>
+    <section class="card">
+      <h2>Something not working?</h2>
+      <p class="hint">See a short report you can copy: the version, your computer and recent errors. Nothing is sent by itself.</p>
+      <a class="btn" href="/?report">Report a problem</a>
     </section>
   </main>
   <script>
@@ -119,7 +125,19 @@
       nm.onchange = () => fetch("/api/settings/app", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user_name: nm.value }) });
       box.onchange = () => fetch("/api/settings/app", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ check_updates: box.checked }) });
       const st = await (await fetch("/api/status")).json();
-      document.getElementById("verLine").textContent = "You have version " + st.version + ".";
+      const ver = document.getElementById("verLine"), now = document.getElementById("checkNow");
+      ver.textContent = "You have version " + st.version + ".";
+      now.onclick = async () => {
+        if (!box.checked) { ver.textContent = "Switch on the line above first, so JuSpeakUp may ask GitHub."; return; }
+        now.disabled = true; ver.textContent = "Checking…";
+        try {
+          const r = await fetch("/api/update?force=true"), u = await r.json();
+          if (!r.ok || u.error) throw new Error();
+          if (u.available) { location.href = "/?update"; return; }
+          ver.textContent = "You have the newest version, " + u.current + ".";
+        } catch { ver.textContent = "Couldn't reach GitHub. Check your internet and try again."; }
+        now.disabled = false;
+      };
     })();
   </script>
   <script>

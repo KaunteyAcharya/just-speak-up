@@ -132,6 +132,7 @@ async function startListening(btn) {
   stopSpeaking();
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    fetch("/api/speech/wake", { method: "POST" }).catch(() => {});
     const chunks = [];
     talkRec = new MediaRecorder(stream);
     talkRec.ondataavailable = (e) => e.data.size && chunks.push(e.data);

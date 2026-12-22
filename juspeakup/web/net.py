@@ -23,6 +23,8 @@ from pathlib import Path
 
 from juspeakup.paths import config_dir
 
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no console window flashes on Windows
+
 
 def certs_dir() -> Path:
     return config_dir() / "certs"
@@ -71,7 +73,7 @@ def tailscale() -> Tailscale | None:
     if not exe:
         return None
     try:
-        out = subprocess.run([exe, "status", "--json"], capture_output=True, text=True, timeout=5, check=False)
+        out = subprocess.run([exe, "status", "--json"], capture_output=True, text=True, timeout=5, check=False, creationflags=NO_WINDOW)
         data = json.loads(out.stdout)
         me = data.get("Self") or {}
         ips = [i for i in me.get("TailscaleIPs", []) if ":" not in i]

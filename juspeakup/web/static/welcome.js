@@ -65,24 +65,42 @@ async function showWelcome() {
 }
 
 // ---------------- update notice ----------------
-async function checkUpdate() {
+async function checkUpdate(asked = false) {
   let u;
-  try { u = await getJSON("/api/update"); } catch { return; }
-  if (!u.available || localStorage.getItem("ju_skip_version") === u.latest) return;
+  try { u = await getJSON("/api/update" + (asked ? "?force=true" : "")); } catch { return; }
+  if (!u.available || (!asked && localStorage.getItem("ju_skip_version") === u.latest)) return;
+  if (document.querySelector(".notice.update")) return;  // already shown, maybe already updating
   const bar = document.createElement("div");
-  bar.className = "notice";
+  bar.className = "notice update";
   bar.innerHTML = `<span>${ic("sparkle")} JuSpeakUp ${u.latest} is out (you have ${u.current}).</span>
-    ${u.one_click ? '<button class="btn primary" data-up>Update now</button>' : `<a class="btn" href="${u.url}" target="_blank" rel="noopener">See what's new</a>`}
+    ${u.one_click ? '<button class="btn primary" data-up>Update now</button>' + (u.url ? `<a class="btn" href="${esc(u.url)}" target="_blank" rel="noopener">What's new</a>` : "") : `<a class="btn" href="${u.url}" target="_blank" rel="noopener">See what's new</a>`}
     <button class="icon-btn" data-skip aria-label="Not now">${ic("x")}</button>`;
   document.body.append(bar);
   $("[data-skip]", bar).onclick = () => { localStorage.setItem("ju_skip_version", u.latest); bar.remove(); };
-  $("[data-up]", bar)?.addEventListener("click", async (e) => {
-    e.target.disabled = true; e.target.textContent = "Downloading…";
-    try {
-      await getJSON("/api/update", { method: "POST" });
-      bar.querySelector("span").textContent = "Updating… JuSpeakUp will close and open again in a minute. Your recordings stay as they are.";
-    } catch (err) { e.target.textContent = "Couldn't update"; e.target.title = err.message; }
-  });
+  $("[data-up]", bar)?.addEventListener("click", () => runUpdate(bar));
+}
+
+async function runUpdate(bar) {
+  const say = (html) => { bar.innerHTML = `<span>${html}</span>`; };
+  const failed = (why) => {
+    say(`The update didn't go through: ${esc(why)} Nothing was changed.`);
+    const again = document.createElement("button");
+    again.className = "btn"; again.textContent = "Try again"; again.onclick = () => runUpdate(bar);
+    const x = document.createElement("button");
+    x.className = "icon-btn"; x.setAttribute("aria-label", "Close"); x.innerHTML = ic("x"); x.onclick = () => bar.remove();
+    bar.append(again, x);
+  };
+  say("Getting the update…");
+  try { await getJSON("/api/update", { method: "POST" }); } catch (err) { failed(err.message); return; }
+  let gone = 0;
+  for (;;) {
+    let p;
+    try { p = await getJSON("/api/update/progress"); gone = 0; } catch { if (++gone > 3) { say("Installing. JuSpeakUp opens again by itself."); return; } }
+    if (p?.state === "error") { failed(p.error); return; }
+    if (p?.state === "downloading") say(`Downloading the update: ${p.done_mb} of ${p.total_mb || "?"} MB`);
+    if (p?.state === "installing") say("Checked and installing. JuSpeakUp closes and opens again by itself. Your recordings stay as they are.");
+    await sleep(700);
+  }
 }
 
 // ---------------- ask before any download ----------------
@@ -200,3 +218,9 @@ async function openAISetup() {
 if (!localStorage.getItem(WELCOME_KEY)) showWelcome();
 setTimeout(checkUpdate, 4000);
 setTimeout(checkAI, 2500);
+
+// "Check now" in Settings found a newer version: show the notice even if it was skipped before.
+if (new URLSearchParams(location.search).has("update")) {
+  history.replaceState(null, "", location.pathname);
+  checkUpdate(true);
+}

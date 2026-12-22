@@ -28,6 +28,9 @@ class WhisperEngine(Engine):
         language: str | None = None,
     ) -> None:
         super().__init__(hotwords)
+        from juspeakup.addons import ensure_whisper
+
+        ensure_whisper()
         try:
             from faster_whisper import WhisperModel
         except ImportError as e:  # pragma: no cover

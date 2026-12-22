@@ -29,6 +29,8 @@ from juspeakup.audio.io import SAMPLE_RATE, ffmpeg_exe
 from juspeakup.engines.base import Segment, Transcript
 from juspeakup.paths import config_dir
 
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no console window flashes on Windows
+
 SCHEMA = 1
 _ID_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})T(\d{2})-(\d{2})-(\d{2})_([a-z0-9-]+)$")
 
@@ -332,7 +334,7 @@ def encode_opus(audio: np.ndarray, dest: Path, bitrate: str = "24k") -> None:
         "-f", "f32le", "-ar", str(SAMPLE_RATE), "-ac", "1", "-i", "-",
         "-c:a", "libopus", "-b:a", bitrate, "-application", "voip", "-f", "ogg", str(tmp),
     ]
-    proc = subprocess.run(cmd, input=audio.astype(np.float32).tobytes(), capture_output=True, check=False)
+    proc = subprocess.run(cmd, input=audio.astype(np.float32).tobytes(), capture_output=True, check=False, creationflags=NO_WINDOW)
     if proc.returncode != 0:
         tmp.unlink(missing_ok=True)
         raise RuntimeError(f"Opus encoding failed: {proc.stderr.decode(errors='replace')}")

@@ -51,12 +51,14 @@ class HoldDetector:
         on_stop: Callable[[], None],
         on_cancel: Callable[[], None],
         min_hold: float = 0.3,
+        on_tap: Callable[[], None] | None = None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self.parts = parse_hotkey(spec)
         self.keys = set().union(*self.parts)
         self.on_start, self.on_stop, self.on_cancel = on_start, on_stop, on_cancel
         self.min_hold, self.clock = min_hold, clock
+        self.on_tap = on_tap  # a quick press and release with nothing else typed
         self.down: set[str] = set()
         self.active = False
         self.spoiled = False  # another key was pressed during this hold
@@ -86,6 +88,6 @@ class HoldDetector:
         if self.active and name in self.keys:
             self.active = False
             if self.clock() - self.t0 < self.min_hold:
-                self.on_cancel()
+                (self.on_tap or self.on_cancel)()
             else:
                 self.on_stop()

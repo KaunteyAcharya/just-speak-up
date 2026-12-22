@@ -24,6 +24,27 @@ def pick_engine(language: str | None = "en") -> str:
     return "whisper-turbo"
 
 
+#: The languages offered on the page. Each is one speech model.
+LANGUAGES = {
+    "en": {"name": "English", "engine": "parakeet-v2"},
+    "eu": {"name": "European languages", "engine": "parakeet-v3"},
+}
+EUROPEAN = ("Bulgarian, Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, "
+            "Hungarian, Italian, Latvian, Lithuanian, Maltese, Polish, Portuguese, Romanian, Russian, Slovak, "
+            "Slovenian, Spanish, Swedish, Ukrainian")
+
+
+def language_of(engine: str) -> str:
+    """Which page language an engine belongs to ('other' for one chosen in config.toml)."""
+    return next((k for k, v in LANGUAGES.items() if v["engine"] == engine), "other")
+
+
+def english_only(transcript) -> bool:
+    """True when the text is certainly English (so English rules like dropping "um" are safe)."""
+    lang = getattr(transcript, "language", None)
+    return lang == "en" or (lang is None and getattr(transcript, "engine", "") not in ("parakeet-v3", "whisper-turbo", "qwen3-asr-0.6b"))
+
+
 def load_engine(name: str, hotwords: list[str] | None = None, **kw) -> Engine:
     """Instantiate an engine by registry name ("auto" picks one)."""
     language = kw.pop("language", None)

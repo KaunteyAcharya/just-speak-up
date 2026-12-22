@@ -231,6 +231,9 @@ class Bubble:
         self.preview_label = None
         self.whisper_var = tk.BooleanVar(value=dictator.whisper)
         self.live_var = tk.BooleanVar(value=dictator.live)
+        self.menu = None  # rewrite menu window
+        self._menu_job = None
+        dictator.on_menu = lambda sel: self.root.after(0, lambda: self._show_rewrites(sel))
         self.root.after(50, lambda: _no_activate(self.root))
         self.root.after(30, self._tick)
 
@@ -379,6 +382,97 @@ class Bubble:
         self.tip.update_idletasks()
         x = self.root.winfo_x() - self.tip.winfo_width() - 6
         self.tip.geometry(f"+{max(0, x)}+{self.root.winfo_y() + WIN // 2 - self.tip.winfo_height() // 2}")
+
+    # ---------- rewrite menu ----------
+
+    def _card(self) -> tk.Toplevel:
+        self._close_menu()
+        self._hide_tip()
+        w = tk.Toplevel(self.root)
+        w.overrideredirect(True)
+        w.attributes("-topmost", True)
+        w.config(bg="#2a1638")
+        self.menu = w
+        self.root.after(30, lambda: self.menu is w and _no_activate(w))
+        return w
+
+    def _place(self, w: tk.Toplevel) -> None:
+        w.update_idletasks()
+        x = self.root.winfo_x() - w.winfo_width() - 8
+        if x < 0:
+            x = self.root.winfo_x() + WIN + 8
+        y = min(max(0, self.root.winfo_y() + WIN // 2 - w.winfo_height() // 2), self.root.winfo_screenheight() - w.winfo_height() - 40)
+        w.geometry(f"+{x}+{y}")
+
+    def _btn(self, parent, text, cmd, primary=False):
+        bg = "#c6f432" if primary else "#3d2550"
+        b = tk.Label(parent, text=text, bg=bg, fg="#1a0d24" if primary else "#fff1ea", padx=12, pady=7,
+                     font=("Segoe UI Semibold", 10), cursor="hand2")
+        b.bind("<Button-1>", lambda e: cmd())
+        b.bind("<Enter>", lambda e: b.config(bg="#c6f432" if primary else "#5a3a72"))
+        b.bind("<Leave>", lambda e: b.config(bg=bg))
+        return b
+
+    def _show_rewrites(self, selection: str, more: bool = False) -> None:
+        from juspeakup.dictate import extras
+
+        w = self._card()
+        head = tk.Frame(w, bg="#2a1638")
+        head.pack(fill="x", padx=12, pady=(10, 4))
+        words = len(selection.split())
+        tk.Label(head, text=f"Rewrite {words} selected word{'s' if words != 1 else ''}", bg="#2a1638", fg="#fff1ea",
+                 font=("Segoe UI Semibold", 11)).pack(side="left")
+        x = tk.Label(head, text="✕", bg="#2a1638", fg="#b9a6c9", font=("Segoe UI", 11), cursor="hand2")
+        x.pack(side="right")
+        x.bind("<Button-1>", lambda e: self._close_menu())
+        grid = tk.Frame(w, bg="#2a1638")
+        grid.pack(padx=10, pady=(2, 6))
+        names = extras.TRANSLATE_TO if more else list(extras.REWRITES) + ["Translate…"]
+
+        def pick(name):
+            if name == "Translate…":
+                self._show_rewrites(selection, more=True)
+                return
+            self._close_menu()
+            choice = f"Translate this into {name}. Output only the translation." if more else name
+            self.d.apply_rewrite(selection, choice)
+            self._watch_rewrite(name if not more else f"Translated into {name}")
+
+        for i, name in enumerate(names):
+            self._btn(grid, name, lambda n=name: pick(n)).grid(row=i // 3, column=i % 3, padx=3, pady=3, sticky="ew")
+        hint = "Pick a language" if more else ("Or hold the keys and say what you want." if self.d.llm is not None
+                                                else "Bullets works now. The others need Ju's AI, switched on in JuSpeakUp.")
+        tk.Label(w, text=hint, bg="#2a1638", fg="#b9a6c9", font=("Segoe UI", 9)).pack(padx=12, pady=(0, 10), anchor="w")
+        self._place(w)
+        self._menu_job = self.root.after(15000, self._close_menu)
+
+    def _watch_rewrite(self, name: str) -> None:
+        """When the rewrite lands, offer Undo for a few seconds."""
+        start = time.monotonic()
+
+        def check():
+            if self.d.state == "working" and time.monotonic() - start < 120:
+                self.root.after(200, check)
+                return
+            if not (self.d.rewrote and self.d.rewrote[2] >= start):
+                return
+            w = self._card()
+            row = tk.Frame(w, bg="#2a1638")
+            row.pack(padx=12, pady=10)
+            tk.Label(row, text=f"✓  {name}", bg="#2a1638", fg="#fff1ea", font=("Segoe UI Semibold", 11)).pack(side="left", padx=(0, 12))
+            self._btn(row, "Undo", lambda: (self._close_menu(), self._later(self.d.undo_rewrite))).pack(side="left")
+            self._place(w)
+            self._menu_job = self.root.after(8000, self._close_menu)
+
+        self.root.after(300, check)
+
+    def _close_menu(self) -> None:
+        if self._menu_job is not None:
+            self.root.after_cancel(self._menu_job)
+            self._menu_job = None
+        if self.menu is not None:
+            self.menu.destroy()
+            self.menu = None
 
     def _hide_tip(self) -> None:
         if self.tip is not None:

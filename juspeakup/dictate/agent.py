@@ -17,11 +17,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from juspeakup import learn, problems
 from juspeakup.audio.io import SAMPLE_RATE
 from juspeakup.dictate import extras
 from juspeakup.dictate.cleanup import clean
+from juspeakup.engines import english_only
 
 log = logging.getLogger("juspeakup.dictate")
+current: Dictator | None = None  # the one on screen, for problem reports
 
 
 class Recorder:
@@ -159,6 +162,8 @@ class Dictator:
     message: str = "Loading speech model..."
     last_text: str = ""
     listeners: list[Callable[[], None]] = field(default_factory=list)
+    on_menu: Callable[[str], None] | None = None  # shows the rewrite menu for the selected text
+    rewrote: tuple | None = None  # (original, rewrite, when) for Undo
     keys_held: Callable[[], bool] = lambda: False
     live: bool = True  # transcribe while you speak, for the preview
     whisper: bool = False  # boost quiet speech
@@ -172,6 +177,8 @@ class Dictator:
     on_mode: Callable[[str], None] | None = None  # saves the mode
 
     def __post_init__(self) -> None:
+        global current
+        current = self
         self.engine = None
         self._jobs: queue.Queue = queue.Queue()
         self._lock = threading.Lock()
@@ -195,6 +202,7 @@ class Dictator:
             self.engine = self.engine_loader()
             self._set("idle", "Ready")
         except Exception as e:  # noqa: BLE001
+            problems.note("speech model", e)
             self._set("error", f"Could not load the speech model: {e}")
 
     # ---------- controls (called from the hotkey thread or the UI) ----------
@@ -216,8 +224,12 @@ class Dictator:
             try:
                 self.recorder.start()
             except Exception as e:  # noqa: BLE001
+                problems.note("microphone", e)
                 self._set("error", f"Microphone error: {e}")
                 return
+            wake = getattr(self.engine, "wake_soon", None)
+            if wake:
+                wake()  # the model may be resting: load it while you speak
             try:
                 self._style = extras.style_for(*self.app_probe(), self.styles)
             except Exception:  # noqa: BLE001
@@ -267,6 +279,64 @@ class Dictator:
             if self.state == "recording":
                 self._set("idle" if self.engine else "loading", "Cancelled")
 
+    # ---------- rewrite menu ----------
+
+    def tap(self) -> None:
+        """A quick tap of the hotkey: if text is selected, offer the rewrite menu."""
+        self.cancel()
+        if self.mode == "talk" or self.state not in ("idle", "loading") or self.on_menu is None:
+            return
+
+        try:  # Ctrl+C would stop a program in a terminal: no menu there
+            if extras.style_for(*self.app_probe(), self.styles) == "code" and "code" not in self.app_probe()[0].lower():
+                return
+        except Exception:  # noqa: BLE001
+            pass
+
+        def look():
+            self._wait_keys_released()
+            sel = grab_selection()
+            if sel.strip():
+                self.on_menu(sel)
+
+        threading.Thread(target=look, daemon=True).start()
+
+    def apply_rewrite(self, selection: str, choice: str) -> None:
+        """Replace the selection with one rewrite from the menu (runs in its own thread)."""
+        def go():
+            instruction = extras.REWRITES.get(choice, choice)
+            if instruction is None:
+                new = extras.bulletize(selection)
+            elif self.llm is None:
+                self._set("idle", "Switch on Ju's AI in JuSpeakUp to rewrite text")
+                return
+            else:
+                self._set("working", "Rewriting...")
+                try:
+                    new = extras.rewrite(selection, instruction, self.llm)
+                except Exception as e:  # noqa: BLE001
+                    problems.note("rewrite", e)
+                    new = ""
+            if not new:
+                self._set("idle", "Couldn't rewrite that. Your text is unchanged.")
+                return
+            self._type(new)
+            self.history.appendleft(new)
+            self.rewrote = (selection, new, time.monotonic())
+            self._set("idle", f"Rewrote: {choice}")
+
+        threading.Thread(target=go, daemon=True).start()
+
+    def undo_rewrite(self) -> None:
+        """Put the original text back after a rewrite."""
+        if not self.rewrote or time.monotonic() - self.rewrote[2] > 300:
+            return
+        old, new, _ = self.rewrote
+        self.rewrote = None
+        press_backspace(len(new.replace("\r\n", "\n")))
+        self._type(old)
+        self._set("idle", "Back to your original")
+
     def set_mode(self, mode: str) -> None:
         self.mode = "talk" if mode == "talk" and self.asker is not None else "type"
         if self.state == "speaking" and self.asker is not None:
@@ -296,6 +366,7 @@ class Dictator:
                 text = self.process(audio)
                 self._set("idle", text[:60] or "(no speech heard)")
             except Exception as e:  # noqa: BLE001
+                problems.note("dictation", e)
                 self._set("error", f"Dictation failed: {e}")
                 time.sleep(2)
                 self._set("idle" if self.engine else "error", "Ready")
@@ -360,7 +431,7 @@ class Dictator:
                     self.last_text = new
                     return f"Rewrote: {raw}"
 
-        text = clean(raw, self.cleanup, self.llm)
+        text = clean(raw, self.cleanup, self.llm, english=english_only(tr))
         fin = extras.finish(text, style=self._style)
         if fin.action == "undo":
             return "Deleted the last dictation" if self.undo_last() else "Nothing to delete"
@@ -372,9 +443,10 @@ class Dictator:
         self.history.appendleft(fin.text)
         if self.save is not None and fin.action != "snippet":
             try:
+                learn.apply_to(tr)
                 self.save(tr, audio)
-            except Exception:  # noqa: BLE001 - typing worked; saving is a bonus
-                pass
+            except Exception as e:  # noqa: BLE001 - typing worked; saving is a bonus
+                problems.note("saving a dictation", e)
         return fin.text
 
 
@@ -396,7 +468,7 @@ def listen_hotkey(spec: str, dictator: Dictator):
 
     from juspeakup.dictate.hotkey import HoldDetector
 
-    det = HoldDetector(spec, dictator.start, dictator.stop, dictator.cancel)
+    det = HoldDetector(spec, dictator.start, dictator.stop, dictator.cancel, on_tap=dictator.tap)
     dictator.keys_held = lambda: bool(det.down & det.keys)
     listener = keyboard.Listener(on_press=lambda k: det.press(key_name(k)), on_release=lambda k: det.release(key_name(k)))
     listener.daemon = True

@@ -22,10 +22,12 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from juspeakup import __version__
+from juspeakup import __version__, problems
 from juspeakup.config import Config, load_config
 from juspeakup.search.index import Index
 from juspeakup.storage.vault import Vault
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no console window flashes on Windows
 
 STATIC = Path(__file__).parent / "static"
 MAX_UPLOAD = 2 * 1024**3  # 2 GB
@@ -50,14 +52,36 @@ class EngineHolder:
             if self._loader:
                 self._engine = self._loader()
             else:
-                from juspeakup.engines import load_engine
+                from juspeakup.engines.speech import SpeechModel
 
-                c = self.cfg
-                self._engine = load_engine(c.engine, hotwords=c.hotwords(), language=c.language or None, device=c.device)
+                self._engine = SpeechModel(lambda: self._make(self.cfg.engine)).wake()
         except Exception as e:  # surfaced through /api/status
+            problems.note("speech model", e)
             self._error = str(e)
         finally:
             self._ready.set()
+
+    def _make(self, name: str):
+        from juspeakup.engines import load_engine
+
+        c = self.cfg
+        return load_engine(name, hotwords=c.hotwords(), language=c.language or None, device=c.device)
+
+    def wake_soon(self) -> None:
+        wake = getattr(self._engine, "wake_soon", None)
+        if wake:
+            wake()
+
+    def switch(self, name: str) -> None:
+        """Change the speech model (downloading it first); the old one works until the new one is ready."""
+        self._ready.wait()
+        from juspeakup.engines.speech import SpeechModel
+
+        if isinstance(self._engine, SpeechModel):
+            self._engine.swap(lambda: self._make(name))
+        else:  # the first model never loaded (or a test engine)
+            self._engine = SpeechModel(lambda: self._make(name)).wake()
+        self._error = None
 
     @property
     def status(self) -> dict:
@@ -86,6 +110,17 @@ LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient"}
 class DictationSettings(BaseModel):
     dictionary: str = ""
     snippets: dict[str, str] = {}
+
+
+class LearnBody(BaseModel):
+    heard: str
+    wanted: str
+    forget: bool = False
+
+
+class LanguageBody(BaseModel):
+    language: str
+    download: bool = False
 
 
 class ChatTurn(BaseModel):
@@ -192,6 +227,11 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             pass
         finally:
             warming.release()
+
+    @app.exception_handler(Exception)
+    async def note_error(request: Request, exc: Exception):
+        problems.note(f"{request.method} {request.scope.get('route').path if request.scope.get('route') else 'page'}", exc)
+        return JSONResponse({"detail": "Something went wrong. It was noted for “Report a problem”."}, 500)
 
     @app.middleware("http")
     async def require_key(request: Request, call_next):
@@ -315,13 +355,20 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             return {"enabled": True, "available": False, "error": str(e)}
         return {"enabled": True, "one_click": updates.installed_app(), **res}
 
+    @app.get("/api/update/progress")
+    def update_progress():
+        from juspeakup import updates
+
+        return updates.state
+
     @app.post("/api/update")
-    def update_install():
+    def update_install(request: Request):
+        _local_only(request)
         from juspeakup import updates
 
         if not updates.installed_app():
             raise HTTPException(400, "One-click update is for the installed Windows app. Reinstall or upgrade with your installer.")
-        threading.Thread(target=updates.install, daemon=True).start()
+        updates.start()
         return {"ok": True}
 
     # ---------- one-click local AI setup (Ollama) ----------
@@ -380,6 +427,65 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             st["download"] = download_progress()
         return st
 
+    # ---------- speaking language (which speech model) ----------
+    lang_state: dict = {"busy": None, "error": None}
+
+    def language_info() -> dict:
+        from juspeakup.engines import EUROPEAN, LANGUAGES, language_of
+        from juspeakup.models import MODELS, download_progress, is_downloaded
+
+        st = engine.status
+        return {
+            "current": language_of(st["engine"]) if st["state"] == "ready" else None,
+            "busy": lang_state["busy"], "error": lang_state["error"],
+            "progress": download_progress() if lang_state["busy"] else None,
+            "options": [{"id": k, "name": v["name"], "ready": is_downloaded(v["engine"]),
+                         "size_mb": MODELS[v["engine"]].size_mb,
+                         "detail": EUROPEAN if k == "eu" else "The most accurate choice for English"}
+                        for k, v in LANGUAGES.items()],
+        }
+
+    @app.get("/api/language")
+    def get_language():
+        return language_info()
+
+    @app.post("/api/language")
+    def set_language(body: LanguageBody):
+        """Switch the speech model. A model that isn't here yet is only downloaded with download=true."""
+        from juspeakup.config import set_config_value
+        from juspeakup.engines import LANGUAGES
+        from juspeakup.models import is_downloaded
+
+        if body.language not in LANGUAGES:
+            raise HTTPException(400, "Unknown language")
+        name = LANGUAGES[body.language]["engine"]
+        if not is_downloaded(name) and not body.download:
+            raise HTTPException(409, "This language needs a download first.")
+        with index_lock:  # one switch at a time
+            if lang_state["busy"]:
+                raise HTTPException(409, "Still switching. One moment.")
+            lang_state.update(busy=body.language, error=None)
+
+        def work() -> None:
+            try:
+                engine.switch(name)
+                cfg.engine = name
+                set_config_value("engine", name)
+            except Exception as e:  # noqa: BLE001 - shown on the page; the old model keeps working
+                problems.note("language switch", e)
+                lang_state["error"] = str(e)
+            finally:
+                lang_state["busy"] = None
+
+        threading.Thread(target=work, daemon=True).start()
+        return language_info()
+
+    @app.post("/api/speech/wake")
+    def speech_wake():
+        """A recording just started: load the speech model if it is resting."""
+        engine.wake_soon()
+        return {"ok": True}
+
     @app.get("/api/entries")
     def list_entries(q: str = "", tag: str | None = None, since: str | None = None, limit: int = 100):
         idx = index()
@@ -427,7 +533,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             tmp = out.with_suffix(".tmp.m4a")
             r = subprocess.run([ffmpeg_exe(), "-nostdin", "-loglevel", "error", "-y", "-i", str(p),
                                 "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", str(tmp)],
-                               capture_output=True, check=False)
+                               capture_output=True, check=False, creationflags=NO_WINDOW)
             if r.returncode != 0:
                 raise HTTPException(500, "Could not convert audio")
             tmp.replace(out)
@@ -436,11 +542,48 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
     @app.patch("/api/entries/{entry_id}")
     def patch_entry(entry_id: str, patch: EntryPatch):
         eid = resolve(entry_id)
+        before = vault.load(eid).text
         try:
             vault.update(eid, segment_texts=patch.segments, text=patch.text, tags=patch.tags, title=patch.title)
         except ValueError as e:
             raise HTTPException(400, str(e)) from e
-        return entry_json(eid)
+        out = entry_json(eid)
+        if patch.segments is not None or patch.text is not None:
+            from juspeakup import learn
+
+            out["learn"] = learn.corrections(before, vault.load(eid).text)
+        return out
+
+    @app.post("/api/learn")
+    def learn_word(body: LearnBody):
+        """Remember a correction (the person said yes), or take it back with forget=true."""
+        from juspeakup import learn
+
+        try:
+            (learn.forget if body.forget else learn.remember)(body.heard, body.wanted)
+        except ValueError as e:
+            raise HTTPException(400, str(e)) from e
+        return {"ok": True}
+
+    # ---------- report a problem ----------
+    @app.get("/api/problem")
+    def problem_report(request: Request):
+        """The text of a problem report, for the person to read, edit and copy. Nothing is sent."""
+        _local_only(request)
+        from juspeakup.ai import voice as v
+        from juspeakup.dictate import agent
+
+        st = engine.status
+        ai = llm.status()
+        ready, rec = v.is_downloaded(), agent.current
+        facts = {
+            "Speech model": st.get("engine") or problems.scrub(f"{st['state']} {st.get('error', '')}"),
+            "Ju's voice": "ready" if ready else "not downloaded",
+            "Local AI": "ready" if ai["ok"] else ("models missing" if ai["missing"] else "Ollama isn't running"),
+        }
+        if rec is not None:
+            facts["Floating Ju"] = f"{rec.state}, {'talk' if rec.mode == 'talk' else 'typing'} mode"
+        return {"report": problems.report(facts), "url": "https://github.com/KaunteyAcharya/just-speak-up/issues/new"}
 
     @app.delete("/api/entries/{entry_id}")
     def delete_entry(entry_id: str):
@@ -504,6 +647,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
     @app.post("/api/transcribe")
     def transcribe(file: UploadFile = File(...), tags: str = Form(""), title: str = Form(""), recorded: str = Form("")):
         """Upload a recording (browser mic or any audio file); returns the saved entry."""
+        from juspeakup import learn
         from juspeakup.audio.io import load_audio
 
         suffix = Path(file.filename or "upload.webm").suffix or ".webm"
@@ -522,6 +666,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             if audio.size < 1600:
                 raise HTTPException(400, "Recording is empty")
             tr = engine.transcribe(audio)
+            learn.apply_to(tr)
             created = datetime.fromisoformat(recorded) if recorded else None
             if created and created.tzinfo:
                 created = created.astimezone().replace(tzinfo=None)
@@ -640,8 +785,10 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         partial: bool = Form(False),
     ):
         """Short utterance -> cleaned text (for the dictation bubble)."""
+        from juspeakup import learn
         from juspeakup.audio.io import load_audio
         from juspeakup.dictate.cleanup import clean
+        from juspeakup.engines import english_only
 
         suffix = Path(file.filename or "dictation.webm").suffix or ".webm"
         with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
@@ -666,17 +813,19 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         if partial:  # live words while still speaking: raw text, nothing saved
             return {"text": tr.text.strip(), "id": None, "action": None}
         mode = cleanup or cfg.dictate_cleanup
+        english = english_only(tr)
         if mode == "llm":
             with ai_lock:
-                text = clean(tr.text, "llm", llm)
+                text = clean(tr.text, "llm", llm, english=english)
         else:
-            text = clean(tr.text, mode)
+            text = clean(tr.text, mode, english=english)
         fin = extras.finish(text)
         if fin.action == "undo":
             return {"text": "", "id": None, "action": "undo"}
         text = fin.text
         eid = None
         if save and cfg.dictate_save and text and fin.action != "snippet":
+            learn.apply_to(tr)
             eid = vault.save(tr, audio=audio if cfg.keep_audio else None, tags=["dictation"]).id
             queue_topics(eid)
         return {"text": text, "id": eid, "action": fin.action}
@@ -906,6 +1055,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
             v.download()
             get_voice().say("Hi.")  # load it now, so the first answer is quick
         except Exception as e:  # noqa: BLE001
+            problems.note("Ju's voice", e)
             voice_state["error"] = str(e)
         finally:
             voice_state["busy"] = False
@@ -960,7 +1110,7 @@ def create_app(cfg: Config | None = None, engine_loader=None, key: str | None = 
         """Load Ju's voice in the background (the chat calls this when it opens)."""
         from juspeakup.ai import voice as v
 
-        if v.is_downloaded() and voice_state["voice"] is None and not voice_state["busy"]:
+        if v.is_downloaded() and (voice_state["voice"] is None or voice_state["voice"].resting) and not voice_state["busy"]:
             threading.Thread(target=lambda: get_voice().say("Hi."), daemon=True).start()
         return {"ok": True}
 

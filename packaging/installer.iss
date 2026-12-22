@@ -6,6 +6,10 @@
   #define AppVersion "0.1.0"
 #endif
 
+#ifndef BuildDir
+  #define BuildDir "..\dist\bin\juspeakup"
+#endif
+
 [Setup]
 AppId={{6B0F3C1E-7A52-4C7B-9C3E-4A1D5E2B9F10}
 AppName=JuSpeakUp
@@ -36,8 +40,12 @@ Name: "desktopicon"; Description: "Put Ju on the desktop"; GroupDescription: "Sh
 Name: "startup"; Description: "Start JuSpeakUp when I sign in to Windows (so Ctrl+Alt dictation always works)"; GroupDescription: "Start:"
 Name: "addtopath"; Description: "Let me type 'juspeakup' in a terminal (for power users)"; GroupDescription: "Extras:"; Flags: unchecked
 
+[InstallDelete]
+; an update replaces the program files completely, so parts that are no longer needed don't stay behind
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
-Source: "..\dist\bin\juspeakup\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#BuildDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\JuSpeakUp"; Filename: "{app}\JuSpeakUpApp.exe"

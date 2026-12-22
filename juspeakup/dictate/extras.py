@@ -92,7 +92,7 @@ def load_dictionary(path: Path | None = None) -> list[tuple[str, str]]:
         return []
     out = []
     for line in p.read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
+        line = re.split(r"(?:^|\s)#", line, maxsplit=1)[0].strip()  # a comment; "C#" is a word
         if not line:
             continue
         if "=>" in line:
@@ -287,6 +287,29 @@ REWRITE_SYSTEM = (
 
 def looks_like_instruction(text: str) -> bool:
     return bool(_REWRITE_VERBS.match(text)) and len(text.split()) <= 25
+
+
+# The rewrite menu (tap the hotkey with text selected). name -> spoken-style instruction;
+# None means it is done here without the AI.
+REWRITES = {
+    "Shorter": "Make this shorter. Keep every fact.",
+    "Friendlier": "Make this friendlier and warmer.",
+    "Formal": "Make this formal and professional.",
+    "Fix grammar": "Fix spelling, grammar and punctuation. Change nothing else.",
+    "Bullets": None,
+    "Add emoji": "Add a few fitting emoji. Change no words.",
+    "Make it a post": "Turn this into a short, engaging social media post.",
+    "More hype": "Make this more enthusiastic and energetic.",
+}
+TRANSLATE_TO = ("Spanish", "French", "German", "Italian", "Portuguese", "Dutch", "English")
+
+
+def bulletize(text: str) -> str:
+    """One bullet per line, or per sentence when it is a single paragraph. No AI needed."""
+    lines = [ln.strip(" \t-*•") for ln in text.strip().splitlines() if ln.strip()]
+    if len(lines) == 1:
+        lines = [p.strip() for p in re.split(r"(?<=[.!?])\s+", lines[0]) if p.strip()]
+    return "\n".join("- " + ln for ln in lines)
 
 
 def rewrite(selection: str, instruction: str, llm) -> str:

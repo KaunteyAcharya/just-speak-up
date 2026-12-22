@@ -398,3 +398,222 @@ def test_topic_summary_reads_only_that_topic():
              {"created": "2026-12-03T10:00:00", "text": "Portfolio launch moved to Friday."}]
     assert summarize_topic("portfolio", items, L()) == "**Key points**\n- done"
     assert "Tue 01 Dec 2026" in seen[0] and '"portfolio"' in seen[0] and "moved to Friday" in seen[0]
+
+
+def test_speech_model_rests_wakes_and_swaps():
+    import threading
+    import time
+
+    from juspeakup.engines.speech import SpeechModel
+
+    loads = []
+
+    class Eng:
+        def __init__(self, name):
+            self.name = name
+            loads.append(name)
+
+        def transcribe(self, audio, **kw):
+            if audio is not None:
+                audio.wait(2)
+            return self.name
+
+    m = SpeechModel(lambda: Eng("a"), rest_after=0.2)
+    assert m.resting
+    assert m.transcribe(None) == "a" and not m.resting
+    time.sleep(0.6)
+    assert m.resting and m.name == "a"          # gone to rest, still knows its name
+    assert m.transcribe(None) == "a" and loads == ["a", "a"]
+
+    gate, out = threading.Event(), []           # busy for longer than the rest time: stays loaded
+    t = threading.Thread(target=lambda: out.append(m.transcribe(gate)))
+    t.start()
+    time.sleep(0.6)
+    assert not m.resting
+    m.swap(lambda: Eng("b"))                    # work under way finishes on the old model
+    assert m.transcribe(None) == "b"
+    gate.set(); t.join()
+    assert out == ["a"]
+
+    def broken():
+        raise RuntimeError("no disk space")
+
+    with pytest.raises(RuntimeError):
+        m.swap(broken)
+    assert m.transcribe(None) == "b"            # a failed switch changes nothing
+
+
+def test_language_switch_asks_before_downloading(tmp_path, monkeypatch):
+    import time
+
+    import juspeakup.engines as engines
+    import juspeakup.models as models
+    import juspeakup.web.app as webapp
+    from juspeakup.config import load_config
+
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path))
+    here = {"parakeet-v2"}
+    monkeypatch.setattr(models, "is_downloaded", lambda n: n in here)
+
+    class Eng:
+        def __init__(self, name):
+            self.name = name
+
+    def load(name, **kw):
+        here.add(name)
+        return Eng("parakeet-v2" if name == "auto" else name)
+
+    monkeypatch.setattr(engines, "load_engine", load)
+    with TestClient(webapp.create_app(Config(vault=str(tmp_path / "v")))) as c:
+        for _ in range(100):
+            if c.get("/api/language").json()["current"]:
+                break
+            time.sleep(0.02)
+        assert c.get("/api/language").json()["current"] == "en"
+        assert c.post("/api/language", json={"language": "eu"}).status_code == 409  # not without a yes
+        assert c.post("/api/language", json={"language": "hi"}).status_code == 400
+        assert c.post("/api/language", json={"language": "eu", "download": True}).status_code == 200
+        for _ in range(100):
+            s = c.get("/api/language").json()
+            if not s["busy"]:
+                break
+            time.sleep(0.02)
+        assert s["current"] == "eu" and s["error"] is None
+        assert load_config().engine == "parakeet-v3"  # remembered after a restart
+        assert c.get("/api/status").json()["engine"] == "parakeet-v3"
+
+
+def test_cleanup_keeps_real_words_in_other_languages():
+    from juspeakup.dictate.cleanup import clean
+
+    assert clean("Um, tell Priya", "basic") == "Tell Priya"
+    assert clean("Um homem chegou", "basic", english=False) == "Um homem chegou"
+    assert clean("Wir treffen uns um acht", "basic", english=False) == "Wir treffen uns um acht"
+    assert clean("Ähm, wir gehen", "basic", english=False) == "Wir gehen"
+
+
+def test_corrections_worth_remembering(monkeypatch):
+    from juspeakup import learn
+
+    monkeypatch.setattr(learn.extras, "load_dictionary", lambda: [("jon", "John")])
+    got = lambda a, b: [(x["heard"], x["wanted"]) for x in learn.corrections(a, b)]  # noqa: E731
+    assert got("I met Pria today.", "I met Priya today.") == [("Pria", "Priya")]
+    assert got("Run cube control now.", "Run kubectl now.") == [("cube control", "kubectl")]
+    assert got("ask Arjan and Pria.", "ask Arjun and Priya.") == [("Arjan", "Arjun"), ("Pria", "Priya")]
+    for a, b in [("They left there bags.", "They left their bags."), ("we walk home", "we walked home"),
+                 ("hello friend", "Hello friend"), ("the red car", "the blue car"), ("meet at five", "meet at nine"),
+                 ("call Jon now", "call John now"), ("one two", "something else entirely here now")]:
+        assert got(a, b) == [], (a, b)
+
+
+def test_learned_words_are_used_and_can_be_undone(client):
+    from juspeakup.dictate import extras
+
+    up = lambda: client.post("/api/transcribe", files={"file": ("a.wav", wav_bytes(), "audio/wav")}).json()  # noqa: E731
+    e = up()
+    r = client.patch(f"/api/entries/{e['id']}", json={"segments": ["Pick up the grocerease.", e["segments"][1]["text"]]}).json()
+    assert r["learn"] == [{"heard": "groceries", "wanted": "grocerease"}]
+    assert client.patch(f"/api/entries/{e['id']}", json={"tags": ["x"]}).json().get("learn") is None
+    assert client.post("/api/learn", json=r["learn"][0]).status_code == 200
+    assert ("groceries", "grocerease") in extras.load_dictionary()
+    assert up()["segments"][0]["text"] == "Pick up the grocerease."
+    client.post("/api/learn", json={**r["learn"][0], "forget": True})
+    assert up()["segments"][0]["text"] == "Pick up the groceries."
+    client.post("/api/learn", json={"heard": "see sharp", "wanted": "C#"})
+    assert extras.apply_dictionary("I like see sharp.", extras.load_dictionary()) == "I like C#."
+
+
+def test_problem_report_is_useful_and_private(client):
+    from pathlib import Path
+
+    from juspeakup import problems
+
+    try:
+        raise OSError(f"cannot open {Path.home()}/secret.wav for me@example.com at http://x/?key=abc123")
+    except OSError as e:
+        problems.note("microphone", e)
+    text = client.get("/api/problem").json()["report"]
+    assert "microphone" in text and "OSError" in text and "test_web.py" in text
+    for private in (str(Path.home()), "me@example.com", "abc123"):
+        assert private not in text
+    for _ in range(40):
+        problems.note("x", "y")
+    assert len(problems.errors()) == problems.KEEP
+
+
+def test_update_is_checked_before_it_runs(client, monkeypatch, tmp_path):
+    import hashlib
+
+    from juspeakup import updates
+
+    body = b"installer" * 1000
+    monkeypatch.setattr(updates.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(body))
+    good = {"url": f"https://github.com/{updates.REPO}/releases/download/v9/JuSpeakUp-Setup.exe", "size": len(body),
+            "digest": "sha256:" + hashlib.sha256(body).hexdigest()}
+    with open(updates.download({"available": True, "setup": good}), "rb") as f:
+        assert f.read() == body
+    for bad in ({**good, "digest": "sha256:" + "0" * 64}, {**good, "digest": ""}, {**good, "url": "https://evil.example/x.exe"}):
+        with pytest.raises(RuntimeError):
+            updates.download({"available": True, "setup": bad})
+
+    launched = []
+    monkeypatch.setattr(updates, "launch", launched.append)
+    monkeypatch.setattr(updates, "check", lambda force=False: {"available": True, "setup": {**good, "digest": "sha256:" + "0" * 64}})
+    updates._run()
+    assert not launched and client.get("/api/update/progress").json()["state"] == "error"
+    monkeypatch.setattr(updates, "check", lambda force=False: {"available": True, "setup": good})
+    updates._run()
+    assert len(launched) == 1 and updates.state["state"] == "installing"
+    updates.state.update(state="idle")
+
+
+def test_voice_rests_and_wakes(tmp_path, monkeypatch):
+    import time
+    import types
+
+    from juspeakup.ai import voice as v
+
+    monkeypatch.setenv("JUSPEAKUP_HOME", str(tmp_path))
+    loads = []
+
+    def load(self):
+        loads.append(1)
+        return types.SimpleNamespace(generate=lambda *a, **k: types.SimpleNamespace(samples=[0.0], sample_rate=24000))
+
+    monkeypatch.setattr(v.Voice, "_load", load)
+    monkeypatch.setattr(v, "_lexicon", lambda: {"hi"})
+    ju = v.Voice(rest_after=0.2)
+    ju.say("Hi"); ju.say("Hi")
+    assert not ju.resting and len(loads) == 1
+    time.sleep(0.6)
+    assert ju.resting
+    ju.say("Hi")
+    assert len(loads) == 2
+
+
+def test_rewrite_menu_tap_bullets_and_undo(monkeypatch):
+    from juspeakup.dictate import agent, extras
+    from juspeakup.dictate.hotkey import HoldDetector
+
+    t = [0.0]
+    ev = []
+    det = HoldDetector("ctrl+alt", lambda: ev.append("start"), lambda: ev.append("stop"), lambda: ev.append("cancel"),
+                       on_tap=lambda: ev.append("tap"), clock=lambda: t[0])
+    det.press("ctrl_l"); det.press("alt_l"); t[0] = 0.1; det.release("alt_l"); det.release("ctrl_l")
+    det.press("ctrl_l"); det.press("alt_l"); det.press("t"); det.release("t"); det.release("alt_l"); det.release("ctrl_l")
+    assert ev == ["start", "tap", "start", "cancel"]
+    assert extras.bulletize("Ship Friday. Hi, John, call QA!") == "- Ship Friday.\n- Hi, John, call QA!"
+    assert extras.bulletize("a\n- b") == "- a\n- b"
+
+    typed, keys = [], []
+    monkeypatch.setattr(agent, "press_backspace", keys.append)
+    d = agent.Dictator.__new__(agent.Dictator)
+    d.llm, d.history, d.rewrote, d.listeners = None, __import__("collections").deque(), None, []
+    d._type = typed.append
+    d._set = lambda *a: None
+    done = __import__("threading").Event()
+    d._type = lambda s: (typed.append(s), done.set())
+    d.apply_rewrite("One. Two.", "Bullets")
+    assert done.wait(2) and typed == ["- One.\n- Two."]
+    d.undo_rewrite()
+    assert keys == [len("- One.\n- Two.")] and typed[-1] == "One. Two."

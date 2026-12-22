@@ -7,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # no console window flashes on Windows
+
 SAMPLE_RATE = 16_000
 
 
@@ -26,7 +28,7 @@ def load_audio(path: str | Path, sample_rate: int = SAMPLE_RATE) -> np.ndarray:
         ffmpeg_exe(), "-nostdin", "-hide_banner", "-loglevel", "error",
         "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", str(sample_rate), "-",
     ]
-    proc = subprocess.run(cmd, capture_output=True, check=False)
+    proc = subprocess.run(cmd, capture_output=True, check=False, creationflags=NO_WINDOW)
     if proc.returncode != 0:
         raise RuntimeError(f"ffmpeg could not decode {path}: {proc.stderr.decode(errors='replace')}")
     return np.frombuffer(proc.stdout, dtype=np.float32).copy()

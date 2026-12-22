@@ -3,7 +3,7 @@
 Free, fully local speech-to-text with a searchable history of everything you say.
 
 * **Runs on your device.** No cloud, no API keys, no accounts, no telemetry. Audio never leaves your machine.
-* **More accurate than plain Whisper on English.** The default engine is NVIDIA Parakeet TDT 0.6B, which runs on a plain CPU. Whisper large-v3-turbo is included for 99 languages.
+* **More accurate than plain Whisper on English.** The default engine is NVIDIA Parakeet TDT 0.6B, which runs on a plain CPU. European languages and Whisper large-v3-turbo (99 languages) are optional downloads.
 * **Type with your voice anywhere.** Hold Ctrl+Alt (or click the floating bubble), speak, release: the text appears in whatever app you're using.
 * **Local AI on top.** Meeting summaries with decisions and action items, and "what did I say about…?" answers that cite the exact recording, all on your own computer.
 * **Measured, not assumed.** `juspeakup eval` scores every engine and every pipeline step on a public test set and on your own clips.
@@ -31,8 +31,8 @@ curl -LsSf https://raw.githubusercontent.com/KaunteyAcharya/just-speak-up/main/i
 The installers set up [uv](https://docs.astral.sh/uv/), install JuSpeakUp as a command (with NVIDIA GPU support when a GPU is found), and download the default model (about 660 MB, once). No admin rights needed.
 
 Other ways:
-* **With uv or pipx:** `uv tool install juspeakup` or `pipx install juspeakup`. Add `[gpu]` for CUDA Whisper, `[whisper]` for CPU Whisper, `[eval]` to run benchmarks.
-* **Standalone binary:** download a zip for Windows, macOS (Apple Silicon) or Linux from [Releases](../../releases). No Python needed. Whisper runs on CPU in the binary; use the pip install for GPU.
+* **With uv or pipx:** JuSpeakUp isn't on PyPI yet, so install it from GitHub: `uv tool install "juspeakup @ git+https://github.com/KaunteyAcharya/just-speak-up"` (or the same with `pipx install`). Write `juspeakup[gpu]` for CUDA Whisper, `juspeakup[whisper]` for CPU Whisper, `juspeakup[eval]` to run benchmarks.
+* **Standalone binary:** download a zip for Windows, macOS (Apple Silicon) or Linux from [Releases](../../releases). No Python needed. Whisper's library (about 30 MB) is fetched from PyPI only if you choose Whisper, and runs on CPU there; use the uv install for GPU. Not every release has a macOS build; the installer script above works without one.
 * **From source:** `git clone`, then `uv sync --extra gpu` and `uv run juspeakup doctor`.
 
 ## Quick start
@@ -55,6 +55,10 @@ juspeakup transcribe ./recordings/ -f md        # a whole folder
 | Apple Silicon | `parakeet-v2`, or `qwen3-asr-0.6b` for other languages | CPU via ONNX |
 
 8 GB of RAM is enough for every engine. Set your choice with `engine = "..."` in `config.toml`.
+
+### Speak another European language
+
+Click **English** in the top bar and choose **European languages**. Ju then works out which of 25 languages you are speaking. It asks before the one-time 670 MB download, and you can switch back any time. English alone stays the default because it's slightly more accurate there.
 
 ### Dictation: type with your voice in any app
 
@@ -130,11 +134,17 @@ juspeakup serve        # opens http://localhost:8765 (or the next free port)
 * **Home:** ask Ju anything, today's numbers (minutes spoken, words, voice typing, questions asked, streak), this week at a glance, what you talk about, and, with AI on, the to-dos and dates Ju heard.
 * **Recordings:** a record button with a live level meter (or press Space), drag-and-drop upload for voice memos, mp3, m4a, wav or video, and a searchable history with tags, pins, topics and collections.
 * **Topic pages:** type or click a topic or project and Ju pulls every recording about it, even ones that say it in other words, into one list. Untick strays, then summarize it all (where it stands, decisions, open to-dos, how it developed) or save it as one Markdown file.
+* **Learns your words:** correct a name in a transcript and Ju offers to write it your way from then on (kept in Settings, *My words*).
 * **A transcript view:** read it as plain text, click a line to play from there, edit, set a title and tags, summarize, copy or download.
 * **Clean up:** select many recordings and delete them (with Undo) or remove just their audio and keep the text, or use one-click rules like "remove audio older than a month". Audio is about 180 KB per minute; text about 2 KB per recording. Pinned recordings are never touched.
 * **Make Ju yours:** six Ju personalities (colours), five fonts, light or dark, About you (what Ju should know about you), Ju's voice and speaking speed, and a short tour on first run.
 
-It listens only on this computer unless you pass `--lan`.
+It listens only on this computer unless you pass `--lan` or pair a phone.
+
+### Updates and problems
+
+* The installed Windows app tells you when a new version is out. **Update now** downloads the installer from this repository, checks it against the checksum GitHub publishes, installs it and reopens. *Settings → Updates* has **Check now** and the off switch.
+* **Report a problem** (click the JuSpeakUp name, or in Settings) writes a short report: version, computer and recent errors, no recordings or transcripts. You see all of it, and nothing is sent unless you paste it somewhere yourself.
 
 ### From your phone
 
@@ -227,7 +237,7 @@ juspeakup eval --clips ./my-clips    # folder of audio files, each with a same-n
 
 Open **Ask Ju**, then hold the 🎤 button (or the space bar) and ask out loud: *"When did we decide to move the launch?"* Ju answers only from your recordings, says it out loud, and links each answer to the exact moment you said it.
 
-* Ju's voice is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), run on your computer by sherpa-onnx. It's a one-time 360 MB download the first time you turn it on; after that it works offline.
+* Ju's voice is [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (Apache-2.0), run on your computer by sherpa-onnx. It's a one-time 350 MB download the first time you turn it on; after that it works offline.
 * **🔊 Ju speaks** reads every answer aloud; **▶ Listen** reads one. Esc stops it. A question you *asked* out loud is always answered out loud.
 * Names from your recordings (Arjun, Priya…) are taught to the voice automatically, and numbers and dates are read as words.
 * Cost: nothing while idle. While Ju talks, the processor works for about half as long as the sentence lasts.
@@ -244,7 +254,12 @@ Opus audio takes about 10 MB per hour of speech. Set `keep_audio = false` to kee
 
 ## Privacy
 
-Everything runs locally, including the AI features: the speech models run inside JuSpeakUp, and the language model runs in Ollama on your own computer (JuSpeakUp talks to it at 127.0.0.1). The companies that made the models never receive anything. The only network traffic is the one-time model download from Hugging Face (and, if you run `eval`, the LibriSpeech test file). No telemetry, no analytics.
+Everything runs locally, including the AI features: the speech models run inside JuSpeakUp, and the language model runs in Ollama on your own computer (JuSpeakUp talks to it at 127.0.0.1). The companies that made the models never receive anything. No telemetry, no analytics. JuSpeakUp goes online only for these:
+
+* **Downloading a model or library you asked for, once:** speech models and Ju's voice from Hugging Face, the AI models through Ollama, Whisper's library from PyPI.
+* **Checking for updates, once a day:** it asks GitHub for the newest version number. Nothing about you is sent beyond what any web request shows, such as your IP address. Switch it off in Settings, or with `check_updates = false`. Updates are downloaded only when you press *Update now*.
+* **Your phone, if you pair it:** phone and computer talk directly over your Wi-Fi or Tailscale.
+* **`juspeakup eval`,** if you run it, fetches the LibriSpeech test file.
 
 ## Models, licenses and attributions
 
@@ -276,7 +291,7 @@ Models considered and left out:
 6. ✅ Push-to-talk dictation (hotkey + bubble, phone bubble), local AI summaries, ask-your-recordings with citations
 7. ✅ Talk to Ju: ask out loud, Ju answers in its own voice (Kokoro, local)
 8. ✅ Home page, topic pages with one summary across many recordings, clean up with Undo, personalities and fonts, faster spoken answers (streaming), snippets inside sentences
-9. Next: record meetings (your mic plus the computer's sound, then summarize); automatic language detection (switch to Whisper for Hindi and other languages)
+9. Next: record meetings (your mic plus the computer's sound, then summarize); fully automatic switching between English and other languages
 10. Later: native Android keyboard/bubble for system-wide phone dictation, optional denoising (kept only if it lowers WER)
 
 ## Third-party notices

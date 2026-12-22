@@ -11,9 +11,11 @@ jargon in your recordings (simple sound rules; see ``name_phones``).
 
 from __future__ import annotations
 
+import gc
 import io
 import re
 import threading
+import time
 import wave
 from pathlib import Path
 
@@ -91,9 +93,12 @@ def speakable(text: str) -> str:
 
 
 class Voice:
-    """Loads Kokoro on first use (about a second) and keeps it for the session."""
+    """Loads Kokoro on first use and lets it go after a quiet spell, so it doesn't hold memory."""
 
-    def __init__(self, threads: int = 4) -> None:
+    def __init__(self, threads: int = 4, rest_after: float = 15 * 60) -> None:
+        self.rest_after = rest_after
+        self._used = 0.0
+        self._timer: threading.Timer | None = None
         self._tts = None
         self._lock = threading.Lock()
         self.extra = ExtraLexicon()
@@ -114,6 +119,24 @@ class Voice:
             max_num_sentences=1,
         )
         return so.OfflineTts(cfg)
+
+    @property
+    def resting(self) -> bool:
+        return self._tts is None
+
+    def _rest_later(self, wait: float | None = None) -> None:
+        self._timer = threading.Timer(wait or self.rest_after, self._maybe_rest)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _maybe_rest(self) -> None:
+        with self._lock:  # never while Ju is talking
+            left = self.rest_after - (time.monotonic() - self._used)
+            if left > 0.01:
+                self._rest_later(max(left, 0.05))
+                return
+            self._tts = self._timer = None
+        gc.collect()
 
     def learn(self, texts) -> None:
         """Teach Ju the names and jargon in these texts before it needs them (no reload later)."""
@@ -137,6 +160,9 @@ class Voice:
             if self._tts is None:
                 self._tts = self._load()
             audio = self._tts.generate(text, sid=sid, speed=speed)
+            self._used = time.monotonic()
+            if self._timer is None:
+                self._rest_later()
         return np.asarray(audio.samples, dtype=np.float32), audio.sample_rate
 
 

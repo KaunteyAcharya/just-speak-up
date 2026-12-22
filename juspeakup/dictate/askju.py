@@ -97,8 +97,15 @@ class Asker:
                 self.cold = not self._post("/api/ai/warm", {}, timeout=5).get("loaded", True)
             except Exception:  # noqa: BLE001 - only a head start
                 self.cold = False
+        def voice():
+            try:
+                self._post("/api/voice/warm", {}, timeout=5)  # it rests when Ju has been quiet
+            except Exception:  # noqa: BLE001 - only a head start
+                pass
+
         self.cold = False
         threading.Thread(target=go, daemon=True).start()
+        threading.Thread(target=voice, daemon=True).start()
 
     def ask(self, question: str, set_state) -> str:
         """Answer `question` out loud. `set_state(state, message)` updates the bubble.

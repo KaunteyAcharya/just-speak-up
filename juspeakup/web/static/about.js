@@ -43,9 +43,11 @@ async function openAbout() {
     <p>When you ask Ju something, it searches your own recordings for the most relevant passages, then the local AI writes a short answer using only those, with numbers that point to the exact recording.
       If nothing in your recordings covers it, Ju says so rather than guessing.</p>
 
+    <button class="btn" id="aboutProblem">Report a problem</button>
     <p class="about-foot">Version ${esc(st?.version || "")}. Free and open source (MIT):
       <a href="https://github.com/KaunteyAcharya/just-speak-up" target="_blank" rel="noopener">source code and licences</a></p>
   </div>`, true);
+  $("#aboutProblem").onclick = () => window.openProblem();
 }
 
 const brand = document.querySelector(".brand");

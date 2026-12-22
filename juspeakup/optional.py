@@ -25,6 +25,18 @@ FEATURES = {
         "gpu": False,
         "from": "Hugging Face",
     },
+    "european": {
+        "title": "European languages",
+        "what": "Speak any of 25 European languages; Ju works out which one.",
+        "models": [{"name": "Parakeet TDT 0.6B v3", "license": "CC-BY-4.0", "by": "NVIDIA (ONNX by k2-fsa/sherpa-onnx)"}],
+        "download_mb": 670,
+        "disk_mb": 670,
+        "ram_gb": 1.2,      # instead of the English model, not on top of it
+        "min_ram_gb": 4,
+        "good_ram_gb": 4,
+        "gpu": False,
+        "from": "Hugging Face",
+    },
     "ai": {
         "title": "AI summaries, topics and answers",
         "what": "Summaries of recordings, automatic topics, and asking your recordings questions.",

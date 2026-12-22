@@ -488,9 +488,11 @@ def dictate(
         _vault(cfg).save(tr, audio=audio if cfg.keep_audio else None, tags=["dictation"])
 
     from juspeakup.dictate.askju import Asker
+    from juspeakup.engines.speech import SpeechModel
 
     d = Dictator(
-        engine_loader=lambda: load_engine(engine or cfg.engine, hotwords=cfg.hotwords(), language=cfg.language or None, device=cfg.device),
+        engine_loader=SpeechModel(
+            lambda: load_engine(engine or cfg.engine, hotwords=cfg.hotwords(), language=cfg.language or None, device=cfg.device)).wake,
         cleanup=cleanup, method=cfg.dictate_method, save=saver if keep else None, llm=llm,
         live=cfg.dictate_live, whisper=cfg.dictate_whisper,
         asker=Asker("http://127.0.0.1:8765"),  # talk mode asks `juspeakup serve`
@@ -529,12 +531,15 @@ def desktop_app(
 
     from juspeakup.dictate.agent import Dictator, listen_hotkey
     from juspeakup.engines import load_engine
+    from juspeakup.engines.speech import SpeechModel
     from juspeakup.web import net
     from juspeakup.web.app import create_app
 
     cfg = load_config()
+    from juspeakup import problems
     from juspeakup.paths import config_dir
 
+    problems.watch()
     marker = config_dir() / "app.url"
     running = _running_app(marker)
     if running:  # already open: bring up its window (second click on the shortcut)
@@ -553,13 +558,8 @@ def desktop_app(
               "Right-click that Ju and choose Quit, then open JuSpeakUp again.")
         return
 
-    lock, cache = threading.Lock(), []
-
-    def shared_engine():  # one speech model in memory for the page and for dictation
-        with lock:
-            if not cache:
-                cache.append(load_engine(cfg.engine, hotwords=cfg.hotwords(), language=cfg.language or None, device=cfg.device))
-            return cache[0]
+    # one speech model in memory for the page and for dictation; it rests when nobody speaks
+    speech = SpeechModel(lambda: load_engine(cfg.engine, hotwords=cfg.hotwords(), language=cfg.language or None, device=cfg.device))
 
     from juspeakup.ai.llm import LLM
 
@@ -569,7 +569,7 @@ def desktop_app(
     port = _free_port("127.0.0.1", port)
     url = f"http://localhost:{port}"
     shown = []  # set below: opens the app window (for a second click on the shortcut)
-    web = create_app(cfg=cfg, engine_loader=shared_engine, key=net.access_key(), on_show=lambda: shown and shown[0]())
+    web = create_app(cfg=cfg, engine_loader=speech.wake, key=net.access_key(), on_show=lambda: shown and shown[0]())
     server = uvicorn.Server(uvicorn.Config(web,
                                            host="127.0.0.1", port=port, log_level="warning", log_config=None))
     threading.Thread(target=server.run, daemon=True).start()
@@ -589,7 +589,7 @@ def desktop_app(
         if m == "talk" and not v.is_downloaded() and wins:
             wins[0].open("/?setup=voice")  # offers the voice; downloads only on "yes"
 
-    d = Dictator(engine_loader=shared_engine, cleanup=cfg.dictate_cleanup if llm or cfg.dictate_cleanup != "llm" else "basic",
+    d = Dictator(engine_loader=speech.wake, cleanup=cfg.dictate_cleanup if llm or cfg.dictate_cleanup != "llm" else "basic",
                  method=cfg.dictate_method, save=saver if cfg.dictate_save else None, llm=llm,
                  live=cfg.dictate_live, whisper=cfg.dictate_whisper, asker=Asker(url),
                  mode=cfg.ju_mode, on_mode=lambda m: on_mode(m))
@@ -646,6 +646,8 @@ class _Window:
         import subprocess
         import webbrowser
 
+        NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
         url = self.url + path
         if self.proc and self.proc.poll() is None:
             self.proc.terminate()  # reopen in front
@@ -653,7 +655,7 @@ class _Window:
             import webview  # noqa: F401
 
             self._url = url
-            self.proc = subprocess.Popen(self._cmd())
+            self.proc = subprocess.Popen(self._cmd(), creationflags=NO_WINDOW)
         except Exception:
             webbrowser.open(url)  # no window support here: use the browser
 

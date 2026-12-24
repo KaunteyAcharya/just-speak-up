@@ -1,5 +1,6 @@
 /* JuSpeakUp: warm, rounded, a little playful. Fonts are bundled (SIL OFL), nothing loads from the internet. */
 @font-face { font-family: "Fredoka"; src: url("/static/fonts/Fredoka.ttf") format("truetype"); font-weight: 300 700; font-display: swap; }
+@font-face { font-family: "DM Sans"; src: url("/static/fonts/DMSans.woff2") format("woff2"); font-weight: 100 1000; font-display: swap; }
 @font-face { font-family: "Nunito"; src: url("/static/fonts/Nunito.ttf") format("truetype"); font-weight: 200 1000; font-display: swap; }
 
 :root {
@@ -400,8 +401,8 @@ html.ju-night .working .ju .eyes-sleep, html.ju-night .working .ju .ju-zzz { opa
    thin borders, small radii. Ju keeps its colour; the interface stays quiet.
    ===================================================================== */
 :root {
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", Roboto, Arial, sans-serif;
+  --font: "DM Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-display: "DM Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   --bg: #f7f7f8; --bg2: #f7f7f8; --card: #ffffff; --card-solid: #ffffff;
   --text: #18181b; --muted: #6b6b76; --line: #e4e4e7;
   --accent: #4f46e5; --accent2: #4f46e5; --mint: #16a34a; --rec: #e11d48; --hl: #fef08a;
@@ -571,8 +572,8 @@ a { color: var(--accent); }
 :root {
   --p: #c6f432; --p-ink: #4d6600;                      /* Volt, the default */
   --mono: "Cascadia Code", "Cascadia Mono", "SF Mono", Consolas, "JetBrains Mono", Menlo, monospace;
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "SF Pro Text", Roboto, Arial, sans-serif;
-  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "SF Pro Display", Roboto, Arial, sans-serif;
+  --font: "DM Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --font-display: "DM Sans", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   --bg: #f3f4f1; --bg2: #f3f4f1; --card: #ffffff; --card-solid: #ffffff;
   --text: #0b0d0c; --muted: #6a726c; --line: #dde1da;
   --accent: var(--p-ink); --accent2: var(--p-ink); --ju: var(--p); --on-p: #0b0d0c;

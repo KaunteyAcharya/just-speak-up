@@ -1,6 +1,6 @@
 [project]
 name = "juspeakup"
-version = "0.3.2"
+version = "0.3.3"
 description = "Free, fully local, accurate speech-to-text with a searchable voice history."
 readme = "README.md"
 license = "MIT"

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en" data-ju="volt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JuSpeakUp: Free Offline Speech to Text for Windows</title>
+<meta name="description" content="Free, open source dictation that runs on your own computer. Hold Ctrl+Alt, talk, and your words appear in any app. Works offline, no account, nothing uploaded.">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
+<link rel="canonical" href="https://kaunteyacharya.com/juspeakup/">
+<meta name="author" content="Kauntey Acharya">
+<meta name="theme-color" content="#c6f432">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JuSpeakUp">
+<meta property="og:url" content="https://kaunteyacharya.com/juspeakup/">
+<meta property="og:title" content="JuSpeakUp: free speech to text that stays on your computer">
+<meta property="og:description" content="Hold Ctrl+Alt, talk, and your words appear in any app. Open source, works offline, no account.">
+<meta property="og:image" content="https://kaunteyacharya.com/juspeakup/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Ju, the round JuSpeakUp character, next to the words: Free speech to text that stays on your computer">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="page.css">
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "Person",
+   "@id": "https://kaunteyacharya.com/#person",
+   "name": "Kauntey Acharya",
+   "url": "https://kaunteyacharya.com/"
+  },
+  {
+   "@type": "WebPage",
+   "@id": "https://kaunteyacharya.com/juspeakup/#page",
+   "url": "https://kaunteyacharya.com/juspeakup/",
+   "name": "JuSpeakUp: Free Offline Speech to Text for Windows",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://kaunteyacharya.com/#website"
+   },
+   "about": {
+    "@id": "https://kaunteyacharya.com/juspeakup/#app"
+   },
+   "mainEntity": {
+    "@id": "https://kaunteyacharya.com/juspeakup/#app"
+   },
+   "author": {
+    "@id": "https://kaunteyacharya.com/#person"
+   },
+   "datePublished": "2026-12-19",
+   "dateModified": "2026-12-19",
+   "breadcrumb": {
+    "@id": "https://kaunteyacharya.com/juspeakup/#crumbs"
+   }
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://kaunteyacharya.com/juspeakup/#app",
+   "name": "JuSpeakUp",
+   "alternateName": "Just Speak Up",
+   "url": "https://kaunteyacharya.com/juspeakup/",
+   "description": "A free, open source speech to text app that types what you say into any program, transcribes audio and video files, and keeps a searchable history. Speech recognition runs on your own computer.",
+   "applicationCategory": "UtilitiesApplication",
+   "applicationSubCategory": "Speech to text",
+   "operatingSystem": "Windows, macOS, Linux",
+   "softwareVersion": "0.3.3",
+   "downloadUrl": "https://github.com/KaunteyAcharya/just-speak-up/releases/latest/download/JuSpeakUp-Setup.exe",
+   "fileSize": "87MB",
+   "memoryRequirements": "8 GB",
+   "license": "https://opensource.org/license/mit",
+   "isAccessibleForFree": true,
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "author": {
+    "@id": "https://kaunteyacharya.com/#person"
+   },
+   "image": "https://kaunteyacharya.com/juspeakup/og.png",
+   "screenshot": "https://kaunteyacharya.com/juspeakup/app.png",
+   "sameAs": [
+    "https://github.com/KaunteyAcharya/just-speak-up"
+   ],
+   "featureList": [
+    "Dictation into any app with a keyboard shortcut",
+    "Offline speech recognition",
+    "Audio and video file transcription",
+    "Searchable history of recordings",
+    "Optional local AI summaries and answers with links to the source recording",
+    "Optional spoken answers"
+   ]
+  },
+  {
+   "@type": "SoftwareSourceCode",
+   "name": "JuSpeakUp source code",
+   "codeRepository": "https://github.com/KaunteyAcharya/just-speak-up",
+   "programmingLanguage": "Python",
+   "license": "https://opensource.org/license/mit",
+   "targetProduct": {
+    "@id": "https://kaunteyacharya.com/juspeakup/#app"
+   },
+   "author": {
+    "@id": "https://kaunteyacharya.com/#person"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://kaunteyacharya.com/juspeakup/#crumbs",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Kauntey Acharya",
+     "item": "https://kaunteyacharya.com/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "JuSpeakUp",
+     "item": "https://kaunteyacharya.com/juspeakup/"
+    }
+   ]
+  },
+  {
+   "@type": "FAQPage",
+   "@id": "https://kaunteyacharya.com/juspeakup/#faq",
+   "isPartOf": {
+    "@id": "https://kaunteyacharya.com/juspeakup/#page"
+   },
+   "mainEntity": [
+    {
+     "@type": "Question",
+     "name": "Is JuSpeakUp really free?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. It’s free and open source under the MIT licence, with no paid plan, word limit or account. The models it uses are free too."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Does it work without the internet?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. After the speech model has downloaded, dictation, transcription and search work offline. So do AI answers and Ju’s voice, once you’ve downloaded those."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Why does Windows warn me when I install it?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "The installer isn’t code-signed yet, so Windows doesn’t recognise the publisher. Choose More info, then Run anyway. GitHub builds the installer from the public source code, which you can read first."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can it transcribe a recording I already have?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes. Drop in an mp3, m4a, wav or video file and JuSpeakUp turns it into text. You can export the result as text, Markdown or SRT subtitles."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can it record and summarize Zoom, Google Meet or Teams calls?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Not directly yet. If you have a recording of the meeting, add the file and the optional local AI will summarize it with decisions and to-dos. Recording calls from inside JuSpeakUp is planned."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Which languages does it understand?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "English works out of the box. Click the language button in the app and choose European languages, and JuSpeakUp recognises 25 of them, such as German, French and Spanish, working out which one you speak by itself. It asks before the one-time 670 MB download. Whisper, which covers 99 languages, is another option in Settings."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "How powerful does my computer need to be?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "8 GB of memory is enough, and you don’t need a graphics card. On a laptop with an Intel i5-11260H, the default model transcribes about 10 times faster than real time when nothing else is running. AI answers are slower on a computer without a graphics card."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Can I use it on my phone?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Yes, in the browser. Scan a code in the app while your phone is on the same Wi-Fi, and you can record from the phone. Your computer does the work. It can’t type into other phone apps, so you copy and paste the text."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Where are my recordings kept?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "In a normal folder on your computer, as audio, Markdown and JSON files. You can open, move, back up or delete them without JuSpeakUp."
+     }
+    }
+   ]
+  }
+ ]
+}
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ju" viewBox="0 0 120 120">
+    <path d="M62 14c4-9 13-11 17-7-6 1-10 4-12 10" fill="none" stroke="#3f9d68" stroke-width="5" stroke-linecap="round"/>
+    <ellipse cx="74" cy="9" rx="7" ry="4" fill="#3f9d68" transform="rotate(-25 74 9)"/>
+    <path d="M60 14C93 14 112 36 112 66 112 96 90 114 60 114 30 114 8 96 8 66 8 36 27 14 60 14Z" fill="var(--body)"/>
+    <ellipse cx="40" cy="36" rx="14" ry="8" fill="#fff" opacity=".4" transform="rotate(-28 40 36)"/>
+    <ellipse cx="30" cy="80" rx="8" ry="5" fill="#ff8fb1"/><ellipse cx="90" cy="80" rx="8" ry="5" fill="#ff8fb1"/>
+    <ellipse cx="43" cy="64" rx="7.5" ry="9.5" fill="#2a1638"/><circle cx="45.5" cy="60" r="2.8" fill="#fff"/>
+    <ellipse cx="77" cy="64" rx="7.5" ry="9.5" fill="#2a1638"/><circle cx="79.5" cy="60" r="2.8" fill="#fff"/>
+    <path d="M51 81q9 9 18 0" fill="none" stroke="#6b1838" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+
+<div class="field">
+  <header class="bar wrap">
+    <a class="brand" href="#top" id="top"><svg aria-hidden="true"><use href="#ju"/></svg>JuSpeakUp</a>
+    <nav aria-label="Page">
+      <a href="#private">Privacy</a>
+      <a href="#compare">Compare</a>
+      <a href="#questions">Questions</a>
+      <a href="https://github.com/KaunteyAcharya/just-speak-up">GitHub</a>
+    </nav>
+  </header>
+
+  <section class="hero wrap" aria-labelledby="h1">
+    <h1 id="h1">Hold two keys. It types. No API. Data stays on device.</h1>
+    <div class="pitch">
+      <p class="lead">Free, offline speech to text for any app, with nothing sent anywhere. Hold <kbd>Ctrl</kbd>+<kbd>Alt</kbd>, talk, let go. Everything you say stays on your computer, ready to search whenever you need it.</p>
+      <ul class="promise" aria-label="What it costs you">
+        <li>Free and open source</li>
+        <li>No account</li>
+        <li>No data sharing</li>
+      </ul>
+      <p class="get"><a class="btn" href="https://github.com/KaunteyAcharya/just-speak-up/releases/latest/download/JuSpeakUp-Setup.exe">Download for Windows</a>
+        <a class="btn alt" href="#install">Install on Mac or Linux</a></p>
+      <div class="cmd">
+        <span class="cmd-label" id="cmdLabel">Mac or Linux: paste this into a terminal</span>
+        <div class="cmd-row">
+          <code id="cmdText" aria-labelledby="cmdLabel">curl -LsSf https://raw.githubusercontent.com/KaunteyAcharya/just-speak-up/main/install.sh | sh</code>
+          <button type="button" class="copy" data-copy="cmdText">Copy</button>
+        </div>
+      </div>
+      <p class="warn">Windows may say it protected your PC. Choose <b>More info</b>, then <b>Run anyway</b>. It appears because the installer isn’t signed yet.</p>
+      <p class="small">Windows: 87 MB, plus the 660 MB speech model on first start. Every extra, like Ju’s voice, AI answers and more languages, is optional and only downloads when you say yes.</p>
+    </div>
+
+    <div class="demo" id="demo">
+      <div class="paper">
+        <p class="typed" id="typed" aria-live="polite">Tell Priya the draft looks great, we ship on Friday.</p>
+      </div>
+      <div class="speak">
+        <button type="button" class="hold" id="hold" aria-describedby="holdHint">
+          <svg class="face" viewBox="0 0 120 120" aria-hidden="true">
+            <path d="M62 14c4-9 13-11 17-7-6 1-10 4-12 10" fill="none" stroke="#3f9d68" stroke-width="5" stroke-linecap="round"/>
+            <ellipse cx="74" cy="9" rx="7" ry="4" fill="#3f9d68" transform="rotate(-25 74 9)"/>
+            <path d="M60 14C93 14 112 36 112 66 112 96 90 114 60 114 30 114 8 96 8 66 8 36 27 14 60 14Z" fill="var(--body)"/>
+            <ellipse cx="40" cy="36" rx="14" ry="8" fill="#fff" opacity=".4" transform="rotate(-28 40 36)"/>
+            <ellipse cx="30" cy="80" rx="8" ry="5" fill="#ff8fb1"/><ellipse cx="90" cy="80" rx="8" ry="5" fill="#ff8fb1"/>
+            <g class="eyes"><ellipse cx="43" cy="64" rx="7.5" ry="9.5" fill="#2a1638"/><circle cx="45.5" cy="60" r="2.8" fill="#fff"/>
+            <ellipse cx="77" cy="64" rx="7.5" ry="9.5" fill="#2a1638"/><circle cx="79.5" cy="60" r="2.8" fill="#fff"/></g>
+            <path class="smile" d="M51 81q9 9 18 0" fill="none" stroke="#6b1838" stroke-width="4" stroke-linecap="round"/>
+            <ellipse class="mouth" cx="60" cy="85" rx="8" ry="6" fill="#6b1838"/>
+          </svg>
+          <span class="sr">Hold Ju to see an example</span>
+        </button>
+        <div class="heard">
+          <p id="heard">Press and hold Ju to try another.</p>
+          <p class="small" id="holdHint">Example sentences. Your microphone stays off.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<main id="main">
+  <section class="wrap answer" aria-labelledby="what">
+    <h2 id="what">What is JuSpeakUp?</h2>
+    <p class="big">JuSpeakUp is a free, open source speech to text app for Windows, macOS and Linux. It types what you say into any program, transcribes audio and video files, and keeps a searchable history of everything you’ve said. The speech recognition runs on your own computer, so it works offline and your voice is never uploaded.</p>
+  </section>
+
+  <section class="wrap split" aria-labelledby="type">
+    <div>
+      <h2 id="type">If it has a cursor, you can talk to it</h2>
+      <p>Email, Word, Slack, a browser, a code editor. If you can type there, you can talk there. “Um” and “uh” disappear, and spoken punctuation and lists come out formatted.</p>
+      <p>Say “delete that” to take the last one back. Save snippets, so saying “my portfolio link” types the whole address.</p>
+      <p>Select text anywhere and tap <kbd>Ctrl</kbd>+<kbd>Alt</kbd> to rewrite it: shorter, friendlier, formal, as bullets or in another language, with Undo. Correct a name once, and Ju offers to spell it your way from then on.</p>
+    </div>
+    <table class="say">
+      <caption class="sr">What you say and what JuSpeakUp types</caption>
+      <thead><tr><th scope="col">You say</th><th scope="col">It types</th></tr></thead>
+      <tbody>
+        <tr><td>Um, tell Priya the draft looks great, we ship on Friday</td><td>Tell Priya the draft looks great, we ship on Friday.</td></tr>
+        <tr><td>Milk, eggs, bread, and coffee, make it a bullet list</td><td>- Milk<br>- Eggs<br>- Bread<br>- Coffee</td></tr>
+        <tr><td>Is the demo at three question mark</td><td>Is the demo at three?</td></tr>
+        <tr><td><span class="sel">hey can u send the file asap</span> then tap <kbd>Ctrl</kbd>+<kbd>Alt</kbd>, Formal</td><td>Could you please send the file at your earliest convenience?</td></tr>
+      </tbody>
+    </table>
+    <figure class="clip">
+      <video src="dictate.mp4" poster="dictate.webp" width="1400" height="740" muted playsinline controls preload="none" aria-label="Silent screen recording of dictation"></video>
+      <figcaption><b>Dictation.</b> Hold <kbd>Ctrl</kbd>+<kbd>Alt</kbd> and talk. Ju shows the words as they’re heard. Let go and they’re typed.</figcaption>
+    </figure>
+    <figure class="clip">
+      <video src="snippet.mp4" poster="snippet.webp" width="1320" height="400" muted playsinline controls preload="none" aria-label="Silent screen recording of a snippet"></video>
+      <figcaption><b>Snippets.</b> Say “my portfolio website” and the full address is typed for you.</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap" aria-labelledby="find">
+    <div class="head">
+      <h2 id="find">Ctrl+F for everything you’ve said</h2>
+      <p>Everything you dictate, record or upload lands in one searchable history. Drop in a voice memo, a meeting recording or a video (mp3, m4a, wav, mp4) and get the text. It’s all saved as ordinary files in a folder you own.</p>
+    </div>
+    <img class="shot" src="app.png" width="1440" height="900" loading="lazy" alt="JuSpeakUp’s recordings page: a searchable list of past recordings on the left and one open transcript on the right">
+  </section>
+
+  <section class="wrap split" aria-labelledby="ask">
+    <div>
+      <h2 id="ask">Forgot what you promised? Ask Ju</h2>
+      <p>Turn on the optional local AI and ask your recordings a question. Ju answers only from what you said and links each point to the recording it came from. If it isn’t in there, Ju tells you.</p>
+      <p>The same AI turns a long meeting recording into a summary with decisions and to-dos. Ju can also read answers aloud.</p>
+    </div>
+    <figure class="chat">
+      <p class="q">What did I decide about the portfolio website?</p>
+      <p class="a">I decided to drop the blog section from the portfolio website for now <sup>2</sup>. I also decided to move the case studies above the fold and add a dark theme toggle <sup>3</sup>.</p>
+      <ol>
+        <li value="2">“Decided to drop the blog section from the portfolio website for now.” <time datetime="2026-12-13">13 December</time></li>
+        <li value="3">“Move the case studies above the fold and add the dark theme toggle.” <time datetime="2026-12-14">14 December</time></li>
+      </ol>
+      <figcaption>A real answer from the app, using sample recordings.</figcaption>
+    </figure>
+  </section>
+
+  <section class="tint" id="private" aria-labelledby="priv">
+    <div class="wrap">
+      <h2 id="priv">What leaves your computer: not your voice</h2>
+      <dl class="leaves">
+        <div><dt>Your voice</dt><dd>Never</dd></div>
+        <div><dt>Your transcripts</dt><dd>Never</dd></div>
+        <div><dt>Your questions and Ju’s answers</dt><dd>Never</dd></div>
+        <div><dt>Usage statistics</dt><dd>None collected</dd></div>
+      </dl>
+      <p>JuSpeakUp goes online to download a model once, and to ask GitHub for the latest version number once a day, which you can switch off. Connecting your phone is optional and goes over your own Wi-Fi. The <a href="https://github.com/KaunteyAcharya/just-speak-up">source code is public</a>, so anyone can check.</p>
+    </div>
+  </section>
+
+  <section class="wrap split" aria-labelledby="size">
+    <div>
+      <h2 id="size">Only download what you’ll use</h2>
+      <p>Speech to text needs one model. Every extra is optional and in your control: nothing downloads until you say yes.</p>
+      <p>8 GB of memory is enough. You don’t need a graphics card, though one makes the AI answers faster.</p>
+    </div>
+    <dl class="bars" aria-label="Download sizes">
+      <div><dt>Speech to text <span>required</span></dt><dd><i style="--w:23.6%"></i>660 MB</dd></div>
+      <div><dt>Ju’s voice <span>optional</span></dt><dd><i style="--w:12.5%"></i>350 MB</dd></div>
+      <div><dt>25 European languages <span>optional</span></dt><dd><i style="--w:23.9%"></i>670 MB</dd></div>
+      <div><dt>AI answers and summaries <span>optional, uses Ollama</span></dt><dd><i style="--w:100%"></i>2.8 GB</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap split" aria-labelledby="acc">
+    <div>
+      <h2 id="acc">About 2 words wrong in 100</h2>
+      <p>On clear English speech, the default engine made fewer mistakes than Whisper large-v3-turbo in our test, and it runs on an ordinary processor.</p>
+      <p class="small">Word error rate on 100 clips from LibriSpeech test-clean, December 2026. Accents, noise and your microphone will change the result. You can <a href="https://github.com/KaunteyAcharya/just-speak-up#accuracy">run the same test on your own voice</a>.</p>
+    </div>
+    <dl class="bars" aria-label="Word error rate, lower is better">
+      <div class="best"><dt>Parakeet v2 <span>default, English</span></dt><dd><i style="--w:74.4%"></i>2.15%</dd></div>
+      <div><dt>Parakeet v3 <span>25 European languages</span></dt><dd><i style="--w:91.3%"></i>2.64%</dd></div>
+      <div><dt>Whisper large-v3-turbo <span>99 languages</span></dt><dd><i style="--w:96.5%"></i>2.79%</dd></div>
+      <div><dt>Qwen3-ASR 0.6B <span>30 languages</span></dt><dd><i style="--w:100%"></i>2.89%</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap" id="compare" aria-labelledby="cmp">
+    <div class="head">
+      <h2 id="cmp">Free, without the fine print</h2>
+      <p>Plenty of dictation apps call themselves free or open source, then ask for an account or an API key, so your voice goes to someone’s server. JuSpeakUp needs neither.</p>
+    </div>
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="cmp">
+    <table class="cmp">
+      <thead><tr><td></td><th scope="col">JuSpeakUp</th><th scope="col">Many open source dictation apps</th><th scope="col">Wispr Flow</th><th scope="col">Windows voice typing</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Price</th><td>Free</td><td>Free</td><td>Free with a weekly word limit, or a paid plan</td><td>Included with Windows</td></tr>
+        <tr><th scope="row">Open source</th><td>Yes, MIT licence</td><td>Yes</td><td class="no">No</td><td class="no">No</td></tr>
+        <tr><th scope="row">Needs an account or API key</th><td>No</td><td class="no">Often an API key for an online speech service</td><td class="no">An account</td><td>No</td></tr>
+        <tr><th scope="row">Where your voice goes</th><td>Nowhere. It stays on your computer</td><td class="no">Often to that service, which then has your recordings</td><td class="no">Wispr’s servers</td><td class="no">Microsoft’s online service</td></tr>
+        <tr><th scope="row">History of what you said</th><td>Yes, searchable, with the audio</td><td>Varies</td><td>Yes</td><td class="no">No</td></tr>
+        <tr><th scope="row">Phone</th><td>In your phone’s browser over Wi-Fi</td><td class="no">No</td><td>iPhone and Android apps</td><td class="no">No</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="small">Checked on 22 December 2026 against open source dictation projects on GitHub, <a href="https://wisprflow.ai/pricing">Wispr Flow’s pricing</a> and <a href="https://support.microsoft.com/en-us/accessibility/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc">Microsoft’s voice typing page</a>. A few open source apps also run fully on your computer. Wispr Flow is the better pick if you want one app across your phone and computer and don’t mind the cloud.</p>
+  </section>
+
+  <section class="wrap" id="install" aria-labelledby="inst">
+    <h2 id="inst">How to install it</h2>
+    <div class="split top">
+      <div>
+        <h3>Windows</h3>
+        <ol class="steps">
+          <li><a href="https://github.com/KaunteyAcharya/just-speak-up/releases/latest/download/JuSpeakUp-Setup.exe">Download JuSpeakUp-Setup.exe</a> and open it.</li>
+          <li>If Windows says “Windows protected your PC”, choose <b>More info</b>, then <b>Run anyway</b>. It appears because the installer isn’t code-signed yet.</li>
+          <li>Wait for the speech model to download. This happens once.</li>
+          <li>Click into any text box, hold <kbd>Ctrl</kbd>+<kbd>Alt</kbd> and talk.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>macOS and Linux</h3>
+        <p>Paste this into a terminal. It installs JuSpeakUp and downloads the speech model.</p>
+        <pre tabindex="0"><code>curl -LsSf https://raw.githubusercontent.com/KaunteyAcharya/just-speak-up/main/install.sh | sh</code></pre>
+        <p>Then run <code>juspeakup serve</code> for the app, or <code>juspeakup dictate</code> to type with your voice.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" id="questions" aria-labelledby="faq">
+    <h2 id="faq">Questions</h2>
+    <div class="faq">
+      <details open><summary><h3>Is JuSpeakUp really free?</h3></summary><p>Yes. It’s free and open source under the MIT licence, with no paid plan, word limit or account. The models it uses are free too.</p></details>
+      <details><summary><h3>Does it work without the internet?</h3></summary><p>Yes. After the speech model has downloaded, dictation, transcription and search work offline. So do AI answers and Ju’s voice, once you’ve downloaded those.</p></details>
+      <details><summary><h3>Why does Windows warn me when I install it?</h3></summary><p>The installer isn’t code-signed yet, so Windows doesn’t recognise the publisher. Choose More info, then Run anyway. GitHub builds the installer from the public source code, which you can read first.</p></details>
+      <details><summary><h3>Can it transcribe a recording I already have?</h3></summary><p>Yes. Drop in an mp3, m4a, wav or video file and JuSpeakUp turns it into text. You can export the result as text, Markdown or SRT subtitles.</p></details>
+      <details><summary><h3>Can it record and summarize Zoom, Google Meet or Teams calls?</h3></summary><p>Not directly yet. If you have a recording of the meeting, add the file and the optional local AI will summarize it with decisions and to-dos. Recording calls from inside JuSpeakUp is planned.</p></details>
+      <details><summary><h3>Which languages does it understand?</h3></summary><p>English works out of the box. Click the language button in the app and choose European languages, and JuSpeakUp recognises 25 of them, such as German, French and Spanish, working out which one you speak by itself. It asks before the one-time 670 MB download. Whisper, which covers 99 languages, is another option in Settings.</p></details>
+      <details><summary><h3>How powerful does my computer need to be?</h3></summary><p>8 GB of memory is enough, and you don’t need a graphics card. On a laptop with an Intel i5-11260H, the default model transcribes about 10 times faster than real time when nothing else is running. AI answers are slower on a computer without a graphics card.</p></details>
+      <details><summary><h3>Can I use it on my phone?</h3></summary><p>Yes, in the browser. Scan a code in the app while your phone is on the same Wi-Fi, and you can record from the phone. Your computer does the work. It can’t type into other phone apps, so you copy and paste the text.</p></details>
+      <details><summary><h3>How do updates work?</h3></summary><p>Once a day JuSpeakUp asks GitHub whether there is a newer version. If there is, it tells you, and Update now downloads it, checks it against GitHub’s published checksum and installs it. You can switch the check off in Settings.</p></details>
+      <details><summary><h3>Where are my recordings kept?</h3></summary><p>In a normal folder on your computer, as audio, Markdown and JSON files. You can open, move, back up or delete them without JuSpeakUp.</p></details>
+    </div>
+  </section>
+</main>
+
+<footer class="field end">
+  <div class="wrap">
+    <p class="close">Say it once. Find it later.</p>
+    <p><a class="btn" href="https://github.com/KaunteyAcharya/just-speak-up/releases/latest/download/JuSpeakUp-Setup.exe">Download for Windows</a></p>
+    <fieldset class="pick">
+      <legend>Pick your Ju. The app has the same six.</legend>
+      <div>
+        <button type="button" data-c="volt" aria-pressed="true">Volt</button>
+        <button type="button" data-c="ember" aria-pressed="false">Ember</button>
+        <button type="button" data-c="tide" aria-pressed="false">Tide</button>
+        <button type="button" data-c="bloom" aria-pressed="false">Bloom</button>
+        <button type="button" data-c="nova" aria-pressed="false">Nova</button>
+        <button type="button" data-c="flare" aria-pressed="false">Flare</button>
+      </div>
+    </fieldset>
+    <p class="small made">Made by <a href="https://kaunteyacharya.com/">Kauntey Acharya</a>. <a href="https://github.com/KaunteyAcharya/just-speak-up/issues">Report a problem</a>. This page sets no cookies and has no trackers. Updated <time datetime="2026-12-19">19 December 2026</time>.</p>
+  </div>
+</footer>
+<script src="page.js" defer></script>
+</body>
+</html>

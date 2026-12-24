@@ -6,7 +6,7 @@
 const COLORS = [["volt", "#c6f432", "Volt", "quick, energetic"], ["ember", "#ffb03a", "Ember", "warm, cosy"],
   ["tide", "#3ee6d4", "Tide", "calm, focused"], ["bloom", "#ff6fae", "Bloom", "cheerful, playful"],
   ["nova", "#a98bff", "Nova", "dreamy, curious"], ["flare", "#ff6b4a", "Flare", "bold, loud"]];
-const FONTS = [["grotesk", "Clean", "Segoe UI, system-ui"], ["mono", "Code", "Cascadia Code, Consolas, monospace"],
+const FONTS = [["grotesk", "Clean", "DM Sans, Segoe UI, system-ui"], ["mono", "Code", "Cascadia Code, Consolas, monospace"],
   ["tech", "Tech", "Bahnschrift, DIN Alternate, sans-serif"], ["serif", "Editorial", "Georgia, Cambria, serif"],
   ["rounded", "Friendly", "Fredoka, Nunito, sans-serif"]];
 
